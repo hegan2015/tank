@@ -1,0 +1,350 @@
+Frequency_LUT (11 位 pulse 定时器周期 -> Hz):
+  [ 0] period= 2034     54.97 Hz
+  [ 1] period= 1920     58.23 Hz
+  [ 2] period= 1812     61.70 Hz
+  [ 3] period= 1710     65.38 Hz
+  [ 4] period= 1603     69.74 Hz
+  [ 5] period= 1524     73.35 Hz
+  [ 6] period= 1438     77.74 Hz
+  [ 7] period= 1358     82.31 Hz
+  [ 8] period= 1282     87.19 Hz
+  [ 9] period= 1210     92.37 Hz
+  [10] period= 1142     97.87 Hz
+  [11] period= 1078    103.67 Hz
+
+[ 0] Sound_Pause  ch=2 $400x HDR: reg0=$82 reg1=$7F reg2=$00 reg3=$40
+      frame    0  C1(oct+3)    period=  213    522.7 Hz  dur=4
+      frame    4  D1(oct+3)    period=  190    585.7 Hz  dur=4
+      frame    8  E1(oct+3)    period=  169    658.0 Hz  dur=4
+      frame   12  C1(oct+4)    period=  106   1045.4 Hz  dur=4
+      frame   16  D1(oct+4)    period=   95   1165.2 Hz  dur=4
+      frame   20  E1(oct+4)    period=   84   1316.0 Hz  dur=4
+      frame   24  G1(oct+3)    period=  142    782.2 Hz  dur=12
+      frame   36  ('END',)
+[ 1] Sound_Battle1  ch=1 $400x HDR: reg0=$81 reg1=$7F reg2=$00 reg3=$40
+      frame    0  ('ClearCounters',)
+      frame    0  C1(oct+3)    period=  213    522.7 Hz  dur=8
+      frame    8  D1(oct+3)    period=  190    585.7 Hz  dur=8
+      frame   16  #D1(oct+3)   period=  179    621.4 Hz  dur=8
+      frame   24  ('Loop1', 2, 6)
+      frame   24  #D1(oct+3)   period=  179    621.4 Hz  dur=8
+      frame   32  F1(oct+3)    period=  160    694.8 Hz  dur=8
+      frame   40  G1(oct+3)    period=  142    782.2 Hz  dur=8
+      frame   48  ('Loop1', 2, 12)
+      frame   48  F1(oct+3)    period=  160    694.8 Hz  dur=8
+      frame   56  G1(oct+3)    period=  142    782.2 Hz  dur=8
+      frame   64  A1(oct+4)    period=  127    873.9 Hz  dur=8
+      frame   72  ('Loop1', 2, 18)
+      frame   72  #G1(oct+3)   period=  134    828.6 Hz  dur=8
+      frame   80  #A1(oct+4)   period=  120    924.5 Hz  dur=8
+      frame   88  C1(oct+4)    period=  106   1045.4 Hz  dur=8
+      frame   96  ('Loop1', 2, 24)
+      frame   96  C1(oct+4)    period=  106   1045.4 Hz  dur=24
+      frame  120  C1(oct+4)    period=  106   1045.4 Hz  dur=8
+      frame  128  C1(oct+4)    period=  106   1045.4 Hz  dur=8
+      frame  136  C1(oct+4)    period=  106   1045.4 Hz  dur=8
+      frame  144  C1(oct+4)    period=  106   1045.4 Hz  dur=24
+      frame  168  ('END',)
+[ 2] Sound_Battle2  ch=3 $400x HDR: reg0=$10 reg1=$7F reg2=$00 reg3=$08
+      frame    0  C1(oct+2)    period=  427    261.4 Hz  dur=24
+      frame   24  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   32  ('Loop2', 3, 7)
+      frame   32  #D1(oct+2)   period=  359    310.7 Hz  dur=24
+      frame   56  #D1(oct+2)   period=  359    310.7 Hz  dur=8
+      frame   64  ('Loop2', 3, 14)
+      frame   64  F1(oct+2)    period=  320    348.5 Hz  dur=24
+      frame   88  F1(oct+2)    period=  320    348.5 Hz  dur=8
+      frame   96  ('Loop2', 3, 21)
+      frame   96  #G1(oct+2)   period=  269    414.3 Hz  dur=8
+      frame  104  ('Loop2', 3, 25)
+      frame  104  #A1(oct+3)   period=  240    464.2 Hz  dur=8
+      frame  112  ('Loop2', 3, 29)
+      frame  112  G1(oct+2)    period=  285    391.1 Hz  dur=24
+      frame  136  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame  144  ('Loop2', 3, 36)
+      frame  144  G1(oct+2)    period=  285    391.1 Hz  dur=24
+      frame  168  ('END',)
+[ 3] sound_Battle3  ch=2 $400x HDR: reg0=$81 reg1=$7F reg2=$00 reg3=$40
+      frame    0  G1(oct+1)    period=  571    195.6 Hz  dur=24
+      frame   24  G1(oct+1)    period=  571    195.6 Hz  dur=8
+      frame   32  ('Loop3', 3, 7)
+      frame   32  #A1(oct+2)   period=  480    232.6 Hz  dur=24
+      frame   56  #A1(oct+2)   period=  480    232.6 Hz  dur=8
+      frame   64  ('Loop3', 3, 14)
+      frame   64  C1(oct+2)    period=  427    261.4 Hz  dur=24
+      frame   88  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   96  ('Loop3', 3, 21)
+      frame   96  #D1(oct+2)   period=  359    310.7 Hz  dur=8
+      frame  104  ('Loop3', 3, 25)
+      frame  104  F1(oct+2)    period=  320    348.5 Hz  dur=8
+      frame  112  ('Loop3', 3, 29)
+      frame  112  E1(oct+2)    period=  339    329.0 Hz  dur=24
+      frame  136  E1(oct+2)    period=  339    329.0 Hz  dur=8
+      frame  144  ('Loop3', 3, 36)
+      frame  144  E1(oct+2)    period=  339    329.0 Hz  dur=24
+      frame  168  ('END',)
+[ 4] sound_Ancillary_Life1  ch=1 $400x HDR: reg0=$A0 reg1=$7F reg2=$00 reg3=$40
+      frame    0  C1(oct+4)    period=  106   1045.4 Hz  dur=6
+      frame    6  E1(oct+4)    period=   84   1316.0 Hz  dur=6
+      frame   12  C1(oct+4)    period=  106   1045.4 Hz  dur=6
+      frame   18  G1(oct+3)    period=  142    782.2 Hz  dur=6
+      frame   24  C1(oct+4)    period=  106   1045.4 Hz  dur=6
+      frame   30  E1(oct+4)    period=   84   1316.0 Hz  dur=6
+      frame   36  A1(oct+5)    period=   63   1747.8 Hz  dur=6
+      frame   42  G1(oct+4)    period=   71   1553.6 Hz  dur=18
+      frame   60  ('END',)
+[ 5] sound_Ancillary_Life2  ch=2 $400x HDR: reg0=$90 reg1=$7F reg2=$00 reg3=$40
+      frame    0  E1(oct+0)    period= 1358     82.3 Hz  dur=2
+      frame    2  ('cmd2', 32)
+      frame    2  E1(oct+3)    period=  169    658.0 Hz  dur=6
+      frame    8  G1(oct+3)    period=  142    782.2 Hz  dur=6
+      frame   14  E1(oct+3)    period=  169    658.0 Hz  dur=6
+      frame   20  C1(oct+3)    period=  213    522.7 Hz  dur=6
+      frame   26  E1(oct+3)    period=  169    658.0 Hz  dur=6
+      frame   32  G1(oct+3)    period=  142    782.2 Hz  dur=6
+      frame   38  C1(oct+4)    period=  106   1045.4 Hz  dur=6
+      frame   44  B1(oct+4)    period=  113    981.2 Hz  dur=10
+      frame   54  ('END',)
+[ 6] sound_BonusTaken  ch=2 $400x HDR: reg0=$80 reg1=$7F reg2=$00 reg3=$40
+      frame    0  G1(oct+2)    period=  285    391.1 Hz  dur=3
+      frame    3  C1(oct+3)    period=  213    522.7 Hz  dur=3
+      frame    6  E1(oct+3)    period=  169    658.0 Hz  dur=3
+      frame    9  G1(oct+3)    period=  142    782.2 Hz  dur=3
+      frame   12  #F1(oct+2)   period=  302    369.2 Hz  dur=3
+      frame   15  B1(oct+3)    period=  226    492.8 Hz  dur=3
+      frame   18  #D1(oct+3)   period=  179    621.4 Hz  dur=3
+      frame   21  #F1(oct+3)   period=  151    735.9 Hz  dur=3
+      frame   24  C1(oct+3)    period=  213    522.7 Hz  dur=3
+      frame   27  E1(oct+3)    period=  169    658.0 Hz  dur=3
+      frame   30  G1(oct+3)    period=  142    782.2 Hz  dur=3
+      frame   33  C1(oct+4)    period=  106   1045.4 Hz  dur=3
+      frame   36  E1(oct+4)    period=   84   1316.0 Hz  dur=3
+      frame   39  ('END',)
+[ 7] sound_PlayerExplode  ch=4 $400x HDR: reg0=$1F reg1=$7F reg2=$0A reg3=$30
+      frame    0  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame    2  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame    4  ('cmd2', 30)
+      frame    4  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame    6  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame    8  ('cmd2', 29)
+      frame    8  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   10  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   12  ('cmd2', 28)
+      frame   12  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   14  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   16  ('cmd2', 27)
+      frame   16  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   18  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   20  ('cmd2', 26)
+      frame   20  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   22  ('cmd2', 25)
+      frame   22  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   24  ('cmd2', 24)
+      frame   24  #F1(oct+1)   period=  605    184.6 Hz  dur=2
+      frame   26  ('END',)
+[ 8] sound_Unknown1  ch=2 $400x HDR: reg0=$1F reg1=$7F reg2=$00 reg3=$30
+      frame    0  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame    2  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame    4  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame    6  ('cmd2', 30)
+      frame    6  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame    8  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame   10  ('cmd2', 29)
+      frame   10  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame   12  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame   14  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame   16  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame   18  ('cmd2', 28)
+      frame   18  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame   20  ('cmd2', 27)
+      frame   20  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame   22  ('cmd2', 26)
+      frame   22  A1(oct+1)    period= 1017    109.9 Hz  dur=2
+      frame   24  ('cmd2', 25)
+      frame   24  A1(oct+0)    period= 2034     55.0 Hz  dur=2
+      frame   26  ('END',)
+[ 9] sound_BonusAppears  ch=2 $400x HDR: reg0=$60 reg1=$7F reg2=$00 reg3=$40
+      frame    0  G1(oct+2)    period=  285    391.1 Hz  dur=4
+      frame    4  E1(oct+2)    period=  339    329.0 Hz  dur=4
+      frame    8  G1(oct+2)    period=  285    391.1 Hz  dur=4
+      frame   12  A1(oct+3)    period=  254    438.7 Hz  dur=4
+      frame   16  G1(oct+2)    period=  285    391.1 Hz  dur=4
+      frame   20  A1(oct+3)    period=  254    438.7 Hz  dur=4
+      frame   24  B1(oct+3)    period=  226    492.8 Hz  dur=4
+      frame   28  C1(oct+3)    period=  213    522.7 Hz  dur=4
+      frame   32  ('END',)
+[10] sound_EnemyExplode  ch=4 $400x HDR: reg0=$1F reg1=$7F reg2=$0A reg3=$40
+      frame    0  G1(oct+1)    period=  571    195.6 Hz  dur=2
+      frame    2  ('cmd2', 30)
+      frame    2  G1(oct+1)    period=  571    195.6 Hz  dur=2
+      frame    4  ('cmd2', 8)
+      frame    4  G1(oct+1)    period=  571    195.6 Hz  dur=10
+      frame   14  ('END',)
+[11] sound_HQExplode  ch=2 $400x HDR: reg0=$20 reg1=$7F reg2=$00 reg3=$30
+      frame    0  C1(oct+2)    period=  427    261.4 Hz  dur=3
+      frame    3  B1(oct+2)    period=  453    246.4 Hz  dur=3
+      frame    6  G1(oct+1)    period=  571    195.6 Hz  dur=3
+      frame    9  #D1(oct+1)   period=  719    155.4 Hz  dur=3
+      frame   12  C1(oct+1)    period=  855    130.7 Hz  dur=3
+      frame   15  B1(oct+1)    period=  906    123.3 Hz  dur=3
+      frame   18  G1(oct+0)    period= 1142     97.9 Hz  dur=3
+      frame   21  #D1(oct+0)   period= 1438     77.7 Hz  dur=3
+      frame   24  C1(oct+0)    period= 1710     65.4 Hz  dur=3
+      frame   27  ('END',)
+[12] sound_BrickRicochet  ch=3 $400x HDR: reg0=$07 reg1=$7F reg2=$00 reg3=$08
+      frame    0  E1(oct+2)    period=  339    329.0 Hz  dur=1
+      frame    1  B1(oct+3)    period=  226    492.8 Hz  dur=1
+      frame    2  #C1(oct+2)   period=  400    279.0 Hz  dur=1
+      frame    3  ('END',)
+[13] sound_ArmourRicochetWall  ch=2 $400x HDR: reg0=$D5 reg1=$7F reg2=$00 reg3=$00
+      frame    0  C1(oct+4)    period=  106   1045.4 Hz  dur=2
+      frame    2  C1(oct+5)    period=   53   2071.5 Hz  dur=2
+      frame    4  ('END',)
+[14] sound_ArmourRicochetTank  ch=2 $400x HDR: reg0=$40 reg1=$7F reg2=$00 reg3=$00
+      frame    0  E1(oct+5)    period=   42   2601.4 Hz  dur=1
+      frame    1  F1(oct+5)    period=   40   2728.3 Hz  dur=2
+      frame    3  ('cmd2', 16)
+      frame    3  D1(oct+0)    period= 1524     73.4 Hz  dur=2
+      frame    5  ('END',)
+[15] sound_Shoot  ch=1 $400x HDR: reg0=$8F reg1=$82 reg2=$00 reg3=$10
+      frame    0  D1(oct+4)    period=   95   1165.2 Hz  dur=15
+      frame   15  ('END',)
+[16] sound_Ice  ch=1 $400x HDR: reg0=$1F reg1=$7F reg2=$00 reg3=$28
+      frame    0  #C1(oct+2)   period=  400    279.0 Hz  dur=1
+      frame    1  F1(oct+2)    period=  320    348.5 Hz  dur=1
+      frame    2  #G1(oct+2)   period=  269    414.3 Hz  dur=1
+      frame    3  C1(oct+3)    period=  213    522.7 Hz  dur=1
+      frame    4  ('END',)
+[17] sound_Move  ch=2 $400x HDR: reg0=$80 reg1=$94 reg2=$00 reg3=$48
+      frame    0  F1(oct+0)    period= 1282     87.2 Hz  dur=2
+      frame    2  #F1(oct+0)   period= 1210     92.4 Hz  dur=2
+      frame    4  ('Jump', 5)
+[18] sound_Engine  ch=2 $400x HDR: reg0=$8C reg1=$94 reg2=$00 reg3=$40
+      frame    0  B1(oct+0)    period= 1812     61.7 Hz  dur=1
+      frame    1  C1(oct+0)    period= 1710     65.4 Hz  dur=4
+      frame    5  ('Jump', 5)
+[19] sound_PtsCount1  ch=2 $400x HDR: reg0=$80 reg1=$7F reg2=$00 reg3=$18
+      frame    0  E1(oct+1)    period=  679    164.5 Hz  dur=1
+      frame    1  ('END',)
+[20] sound_PtsCount2  ch=4 $400x HDR: reg0=$00 reg1=$7F reg2=$0A reg3=$28
+      frame    0  D1(oct+0)    period= 1524     73.4 Hz  dur=1
+      frame    1  ('END',)
+[21] sound_RecordPts1  ch=1 $400x HDR: reg0=$B8 reg1=$7F reg2=$00 reg3=$40
+      frame    0  ('ClearCounters',)
+      frame    0  #A1(oct+4)   period=  120    924.5 Hz  dur=5
+      frame    5  G1(oct+3)    period=  142    782.2 Hz  dur=5
+      frame   10  ('Loop1', 12, 5)
+      frame   10  #A1(oct+4)   period=  120    924.5 Hz  dur=5
+      frame   15  G1(oct+3)    period=  142    782.2 Hz  dur=5
+      frame   20  ('Loop1', 12, 11)
+      frame   20  #D1(oct+4)   period=   89   1242.9 Hz  dur=5
+      frame   25  #C1(oct+4)   period=  100   1107.5 Hz  dur=5
+      frame   30  ('Loop1', 8, 16)
+      frame   30  ('cmd2', 48)
+      frame   30  G1(oct+0)    period= 1142     97.9 Hz  dur=80
+      frame  110  ('cmd2', 32)
+      frame  110  G1(oct+4)    period=   71   1553.6 Hz  dur=60
+      frame  170  ('END',)
+[22] sound_RecordPts2  ch=2 $400x HDR: reg0=$B8 reg1=$7F reg2=$00 reg3=$40
+      frame    0  F1(oct+3)    period=  160    694.8 Hz  dur=5
+      frame    5  #D1(oct+3)   period=  179    621.4 Hz  dur=5
+      frame   10  ('Loop2', 12, 4)
+      frame   10  F1(oct+3)    period=  160    694.8 Hz  dur=5
+      frame   15  #D1(oct+3)   period=  179    621.4 Hz  dur=5
+      frame   20  ('Loop2', 12, 10)
+      frame   20  B1(oct+4)    period=  113    981.2 Hz  dur=5
+      frame   25  #F1(oct+3)   period=  151    735.9 Hz  dur=5
+      frame   30  ('Loop2', 8, 15)
+      frame   30  ('cmd2', 58)
+      frame   30  #D1(oct+0)   period= 1438     77.7 Hz  dur=5
+      frame   35  G1(oct+0)    period= 1142     97.9 Hz  dur=5
+      frame   40  #A1(oct+1)   period=  960    116.4 Hz  dur=5
+      frame   45  D1(oct+1)    period=  762    146.6 Hz  dur=5
+      frame   50  #D1(oct+1)   period=  719    155.4 Hz  dur=5
+      frame   55  G1(oct+1)    period=  571    195.6 Hz  dur=5
+      frame   60  #A1(oct+2)   period=  480    232.6 Hz  dur=5
+      frame   65  D1(oct+2)    period=  381    292.8 Hz  dur=5
+      frame   70  #D1(oct+2)   period=  359    310.7 Hz  dur=5
+      frame   75  G1(oct+2)    period=  285    391.1 Hz  dur=5
+      frame   80  #A1(oct+3)   period=  240    464.2 Hz  dur=5
+      frame   85  D1(oct+3)    period=  190    585.7 Hz  dur=5
+      frame   90  #D1(oct+3)   period=  179    621.4 Hz  dur=5
+      frame   95  G1(oct+3)    period=  142    782.2 Hz  dur=5
+      frame  100  #A1(oct+4)   period=  120    924.5 Hz  dur=5
+      frame  105  D1(oct+4)    period=   95   1165.2 Hz  dur=5
+      frame  110  ('cmd2', 32)
+      frame  110  D1(oct+4)    period=   95   1165.2 Hz  dur=60
+      frame  170  ('END',)
+[23] sound_RecordPts3  ch=3 $400x HDR: reg0=$00 reg1=$7F reg2=$00 reg3=$08
+      frame    0  A1(oct+1)    period= 1017    109.9 Hz  dur=65
+      frame   65  A1(oct+1)    period= 1017    109.9 Hz  dur=65
+      frame  130  ('cmd6', 21)
+      frame  130  #A1(oct+3)   period=  240    464.2 Hz  dur=10
+      frame  140  #A1(oct+3)   period=  240    464.2 Hz  dur=10
+      frame  150  #A1(oct+3)   period=  240    464.2 Hz  dur=10
+      frame  160  ('cmd6', 34)
+      frame  160  #D1(oct+3)   period=  179    621.4 Hz  dur=15
+      frame  175  F1(oct+3)    period=  160    694.8 Hz  dur=5
+      frame  180  ('cmd6', 51)
+      frame  180  G1(oct+3)    period=  142    782.2 Hz  dur=30
+      frame  210  ('cmd6', 21)
+      frame  210  F1(oct+3)    period=  160    694.8 Hz  dur=10
+      frame  220  #D1(oct+3)   period=  179    621.4 Hz  dur=10
+      frame  230  G1(oct+3)    period=  142    782.2 Hz  dur=10
+      frame  240  ('cmd6', 34)
+      frame  240  B1(oct+3)    period=  226    492.8 Hz  dur=15
+      frame  255  #C1(oct+3)   period=  200    556.5 Hz  dur=5
+      frame  260  ('cmd6', 51)
+      frame  260  #D1(oct+3)   period=  179    621.4 Hz  dur=30
+      frame  290  ('cmd6', 21)
+      frame  290  #C1(oct+3)   period=  200    556.5 Hz  dur=10
+      frame  300  B1(oct+3)    period=  226    492.8 Hz  dur=10
+      frame  310  #F1(oct+2)   period=  302    369.2 Hz  dur=10
+      frame  320  ('cmd6', 255)
+      frame  320  #D1(oct+2)   period=  359    310.7 Hz  dur=60
+      frame  380  ('END',)
+[24] sound_GameOver1  ch=1 $400x HDR: reg0=$42 reg1=$7F reg2=$00 reg3=$40
+      frame    0  C1(oct+3)    period=  213    522.7 Hz  dur=6
+      frame    6  #A1(oct+3)   period=  240    464.2 Hz  dur=6
+      frame   12  C1(oct+3)    period=  213    522.7 Hz  dur=24
+      frame   36  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame   44  F1(oct+2)    period=  320    348.5 Hz  dur=8
+      frame   52  #D1(oct+2)   period=  359    310.7 Hz  dur=8
+      frame   60  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   68  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   76  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   84  C1(oct+2)    period=  427    261.4 Hz  dur=24
+      frame  108  ('END',)
+[25] sound_GameOver2  ch=2 $400x HDR: reg0=$82 reg1=$7F reg2=$00 reg3=$40
+      frame    0  G1(oct+2)    period=  285    391.1 Hz  dur=6
+      frame    6  G1(oct+2)    period=  285    391.1 Hz  dur=6
+      frame   12  G1(oct+2)    period=  285    391.1 Hz  dur=24
+      frame   36  #D1(oct+2)   period=  359    310.7 Hz  dur=8
+      frame   44  D1(oct+2)    period=  381    292.8 Hz  dur=8
+      frame   52  B1(oct+2)    period=  453    246.4 Hz  dur=8
+      frame   60  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   68  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   76  C1(oct+2)    period=  427    261.4 Hz  dur=8
+      frame   84  C1(oct+2)    period=  427    261.4 Hz  dur=24
+      frame  108  ('END',)
+[26] sound_GameOver3  ch=3 $400x HDR: reg0=$10 reg1=$7F reg2=$00 reg3=$08
+      frame    0  E1(oct+3)    period=  169    658.0 Hz  dur=6
+      frame    6  #D1(oct+3)   period=  179    621.4 Hz  dur=6
+      frame   12  E1(oct+3)    period=  169    658.0 Hz  dur=24
+      frame   36  C1(oct+3)    period=  213    522.7 Hz  dur=8
+      frame   44  #A1(oct+3)   period=  240    464.2 Hz  dur=8
+      frame   52  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame   60  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame   68  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame   76  G1(oct+2)    period=  285    391.1 Hz  dur=8
+      frame   84  G1(oct+2)    period=  285    391.1 Hz  dur=24
+      frame  108  ('END',)
+[27] sound_BonusPts  ch=2 $400x HDR: reg0=$82 reg1=$7F reg2=$00 reg3=$40
+      frame    0  G1(oct+3)    period=  142    782.2 Hz  dur=3
+      frame    3  C1(oct+3)    period=  213    522.7 Hz  dur=3
+      frame    6  C1(oct+4)    period=  106   1045.4 Hz  dur=3
+      frame    9  E1(oct+3)    period=  169    658.0 Hz  dur=3
+      frame   12  E1(oct+4)    period=   84   1316.0 Hz  dur=3
+      frame   15  G1(oct+3)    period=  142    782.2 Hz  dur=3
+      frame   18  G1(oct+4)    period=   71   1553.6 Hz  dur=10
+      frame   28  ('END',)

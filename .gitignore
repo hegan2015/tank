@@ -1,0 +1,41 @@
+# 编译产物
+out/
+probe/out/
+smoke/out/
+*.class
+
+# 运行时依赖：run.sh 首次运行会自动下载
+lib/
+
+# 运行时状态与日志
+.highscore
+.settings
+*.log
+
+# 探针的渲染产物与截图：可由探针重新生成，且体积大（rendered 2.7MB）
+probe/rendered/
+smoke/
+
+# 临时探针目录（每次调试单独一个，累计十几个）
+.probe-*/
+
+# 临时脚本与补丁过程产物
+_patch.py
+probe_layout.py
+probe_sprite.py
+patch_*.py
+tmp_*.py
+.WidthProbe.java
+
+# 原版游戏素材与反汇编：Namco 版权资产，不随仓库分发。
+# 关卡数据（probe/ref/stages/）是复现 StageData.java 所需的输入，予以保留。
+probe/nsf/
+probe/bc.asm
+probe/disasm/
+probe/ref/*.png
+
+# 系统与编辑器
+.DS_Store
+.idea/
+*.iml
+.vscode/

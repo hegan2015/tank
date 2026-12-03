@@ -1,0 +1,297 @@
+package model;
+
+/**
+ * 十关地图与敌人构成。
+ *
+ * <p>地图以字符书写，每行 13 字符、共 13 行。字符含义：
+ * <pre>
+ *   .  空        B  砖        S  钢        W  水
+ *   G  草        I  冰        E  基地
+ * </pre>
+ *
+ * <p><b>硬约束</b>（由 {@code TestStage} 逐关校验，写错一张图测试就失败）：
+ * <ul>
+ *   <li>每行恰好 13 字符，恰好 13 行；</li>
+ *   <li>三个敌人生成点区域（左上 2×2、中上 2×2、右上 2×2 tile）必须为空；</li>
+ *   <li>玩家出生点 tile (4,12) 必须为空；</li>
+ *   <li>基地 4 个 tile (6,11)(7,11)(6,12)(7,12) 加载后必须是 BASE。</li>
+ * </ul>
+ */
+public final class StageData {
+
+    private StageData() {}
+
+    /** 每行 13 字符、共 13 行的地图。索引 0 是第 1 关。 */
+    private static final String[][] MAPS = {
+
+        // ---------------------------------------------------------- 第 1 关：入门
+        {
+            ".............",
+            "..BB....BB...",
+            "..BB....BB...",
+            ".............",
+            ".BB.BBB.BBB.B",
+            ".BB.B...B...B",
+            "....B...B....",
+            ".BB.B...B.BB.",
+            ".BB.BBB.BBB..",
+            ".............",
+            ".....BBBB....",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 2 关：钢与冰
+        {
+            ".............",
+            "..B......B...",
+            "..B..SS..B...",
+            ".BBB.SS.BBB..",
+            ".............",
+            ".SS.......SS.",
+            ".SS..BBB..SS.",
+            ".....B.B.....",
+            ".BBB.B.B.BBB.",
+            ".B...B.B...B.",
+            ".B...BBB...B.",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 3 关：冰道走廊
+        {
+            ".............",
+            "..BB....BB...",
+            ".I.B.SS.B.I..",
+            ".I.B.SS.B.I..",
+            ".............",
+            ".BBB.....BBB.",
+            ".B...BBB...B.",
+            ".B...B.B...B.",
+            ".BBB.B.B.BBB.",
+            ".....B.B.....",
+            "....BBBBB....",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 4 关：水城
+        {
+            ".............",
+            "..S......S...",
+            "..S.BBBB.S...",
+            ".BBB.B..B.BBB",
+            ".....B..B....",
+            ".WW..B..B.WW.",
+            ".WW..BBBB.WW.",
+            ".............",
+            ".SSS.....SSS.",
+            ".S...III...S.",
+            ".S...III...S.",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 5 关：草丛伏击
+        {
+            ".............",
+            "..BB....BB...",
+            "..BB....BB...",
+            ".............",
+            ".SSS....SSS..",
+            ".S........S..",
+            ".S..GGGG..S..",
+            ".S........S..",
+            ".SSS....SSS..",
+            ".............",
+            "....BBBBB....",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 6 关：冰湖
+        {
+            ".............",
+            "..B.B..B.B...",
+            ".SS.B..B.SS..",
+            ".............",
+            ".IIII...IIII.",
+            ".I........I..",
+            ".I.BBBBB..I..",
+            ".I.B...B..I..",
+            ".I.BBBBB..I..",
+            ".............",
+            ".....BBBB....",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 7 关：钢铁回廊
+        {
+            ".............",
+            "..S......S...",
+            ".BBB.BBBB.BBB",
+            ".............",
+            ".SS.SSS.SS...",
+            ".S.......S...",
+            ".SS.SSS.SS...",
+            ".............",
+            ".BBB.....BBB.",
+            ".B...BBB...B.",
+            ".B...BBB...B.",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 8 关：要塞
+        {
+            ".............",
+            "..BBB...BBB..",
+            ".B........B..",
+            ".B.WWWWW..B..",
+            ".B.W...W..B..",
+            ".B.W.S.W..B..",
+            ".B.W.S.W..B..",
+            ".B.W...W..B..",
+            ".B.WWWWW..B..",
+            ".B........B..",
+            ".BBBBBBBB.B..",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 9 关：双塔
+        {
+            ".............",
+            "..S.S...S....",
+            "..S.S.S.S....",
+            ".............",
+            ".SS.SSS.SSS..",
+            ".S.......S...",
+            ".SS.SSS.SSS..",
+            ".............",
+            ".BBB.....BBB.",
+            ".B...BBB...B.",
+            ".B...B.B...B.",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+
+        // ---------------------------------------------------------- 第 10 关：最终决战
+        {
+            ".............",
+            "..BS...S.B...",
+            ".BB.S.S.BB...",
+            ".............",
+            ".SSS.BBB.SSS.",
+            ".S...B.B...S.",
+            ".S.G.B.B.G.S.",
+            ".S...B.B...S.",
+            ".SSS.BBB.SSS.",
+            ".............",
+            ".....BBBB....",
+            ".....BEEB....",
+            ".....BEEB....",
+        },
+    };
+
+    /**
+     * 每关敌人构成，顺序即出场顺序。
+     *
+     * <p>难度递进靠两件事：装甲坦比例上升、普通坦比例下降。总辆数恒为 20。
+     */
+    private static final EnemyType[][] COMPOSITIONS = {
+        // 第 1 关：12 普通 / 6 快速 / 2 快炮 / 0 装甲
+        compose(12, 6, 2, 0),
+        // 第 2 关
+        compose(11, 5, 3, 1),
+        // 第 3 关
+        compose(10, 5, 3, 2),
+        // 第 4 关
+        compose(9, 5, 4, 2),
+        // 第 5 关
+        compose(8, 5, 4, 3),
+        // 第 6 关
+        compose(8, 4, 4, 4),
+        // 第 7 关
+        compose(7, 4, 5, 4),
+        // 第 8 关
+        compose(7, 4, 4, 5),
+        // 第 9 关
+        compose(6, 4, 5, 5),
+        // 第 10 关
+        compose(6, 4, 5, 5),
+    };
+
+    private static EnemyType[] compose(int normal, int fast, int power, int armor) {
+        int total = normal + fast + power + armor;
+        if (total != Tuning.ENEMY_PER_STAGE) {
+            throw new IllegalStateException(
+                    "关卡构成总数必须是 " + Tuning.ENEMY_PER_STAGE + "，实际 " + total);
+        }
+        EnemyType[] q = new EnemyType[total];
+        int i = 0;
+        for (int k = 0; k < normal; k++) q[i++] = EnemyType.NORMAL;
+        for (int k = 0; k < fast; k++) q[i++] = EnemyType.FAST;
+        for (int k = 0; k < power; k++) q[i++] = EnemyType.POWER;
+        for (int k = 0; k < armor; k++) q[i++] = EnemyType.ARMOR;
+        return q;
+    }
+
+    public static int count() {
+        return MAPS.length;
+    }
+
+    /** 取第 stage 关（1 起）的原始地图行，返回副本防止外部修改。 */
+    public static String[] mapRows(int stage) {
+        checkStage(stage);
+        return MAPS[stage - 1].clone();
+    }
+
+    /** 取第 stage 关的敌人队列（20 辆，顺序即出场顺序）。 */
+    public static EnemyType[] composition(int stage) {
+        checkStage(stage);
+        return COMPOSITIONS[stage - 1].clone();
+    }
+
+    private static void checkStage(int stage) {
+        if (stage < 1 || stage > MAPS.length) {
+            throw new IllegalArgumentException("关卡号越界: " + stage);
+        }
+    }
+
+    /**
+     * 把关卡字符地图装载进网格。
+     *
+     * <p>基地区域在装载后<b>强制</b>覆盖为 BASE：地图里即使只写了一个 E，
+     * 也不会出现"基地缺一角"这种致命问题。
+     */
+    public static Grid load(int stage) {
+        checkStage(stage);
+        Grid g = new Grid();
+        String[] rows = MAPS[stage - 1];
+        for (int ty = 0; ty < Tuning.TILES; ty++) {
+            String row = rows[ty];
+            for (int tx = 0; tx < Tuning.TILES; tx++) {
+                char ch = tx < row.length() ? row.charAt(tx) : '.';
+                byte t = switch (ch) {
+                    case 'B' -> TileType.BRICK;
+                    case 'S' -> TileType.STEEL;
+                    case 'W' -> TileType.WATER;
+                    case 'G' -> TileType.GRASS;
+                    case 'I' -> TileType.ICE;
+                    case 'E' -> TileType.BASE;
+                    default -> TileType.EMPTY;
+                };
+                if (t != TileType.EMPTY) g.fillTile(tx, ty, t);
+            }
+        }
+        // 强制基地 2×2 大格完整
+        for (int ty = Grid.BASE_TY; ty < Grid.BASE_TY + Tuning.BASE_TILES; ty++) {
+            for (int tx = Grid.BASE_TX; tx < Grid.BASE_TX + Tuning.BASE_TILES; tx++) {
+                g.fillTile(tx, ty, TileType.BASE);
+            }
+        }
+        return g;
+    }
+}
