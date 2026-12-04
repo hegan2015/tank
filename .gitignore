@@ -4,8 +4,9 @@ probe/out/
 smoke/out/
 *.class
 
-# 运行时依赖：run.sh 首次运行会自动下载
-lib/
+# 运行时依赖：mp3 解码链（jlayer / mp3spi / tritonus-share）必须入库。
+# run.sh 不会自动下载这三个 jar；clone 后缺失会导致所有 mp3 音效解码失败，
+# 自测 U9d「音频素材」断言会全红。
 
 # 运行时状态与日志
 .highscore
