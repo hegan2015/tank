@@ -402,7 +402,7 @@ public final class RomArt {
      * 中文标签只能继续用矢量字体，本通道只覆盖数字与 ASCII。
      */
     public static int glyphTile(char c) {
-        return BG + (c & 0xFF);
+        return BG + (glyphChar(c) & 0xFF);
     }
 
     /**
@@ -417,11 +417,30 @@ public final class RomArt {
      * <b>{@code '+'}($2B) 与 {@code '-'}($2D) 不放行</b>：两块 dump 出来都不是
      * 十字／横杠，而是同一条从右上到左下的斜撇（$2B 非零 20 位、$2D 非零 13 位，
      * 只是撇的长短不同），画进 HUD 会被读成别的符号，所以命数溢出标记「+N」
-     * 继续走矢量。
+     * 继续走矢量。原版要画横杠用的是另一个槽：{@code aHik:.BYTE "HIk"} 里的
+     * {@code k}=$6B（bc.asm:3099-3101），实测 $6B 是居中两行横条（12/64 非零），
+     * 那才是真正的连字符；$6B 当'-' 会串到 HUD 图标区，故不并入。
+     *
+     * <p><b>小写字母放行，但按大写取块</b>（见 {@link #glyphChar}）：
+     * 「tile 号等于 ASCII」只对 $20..$5F 成立，$60 往后是另一批东西——实测
+     * $61 全空（0/64）、$6A 与 $6E 是坦克类图标（33/64、40/64）、$6B 是横杠、
+     * $6C/$6D 是关卡号旗标（{@code LevelFlag_Upper/Lower_Icons}，bc.asm:3132-3133）。
+     * 所以 'a'..'z' 若不归一，"fps" 就会被画成三面旗子，而屏幕上依然"有东西"，
+     * 肉眼一扫很容易放过。
      */
     public static boolean hasGlyph(char c) {
         return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z'
-                || c == ' ' || c == ',' || c == '/';
+                || c >= 'a' && c <= 'z' || c == ' ' || c == ',' || c == '/';
+    }
+
+    /**
+     * 字符 → 用于取图块的规范字形：小写折成大写。
+     *
+     * <p>ROM 的 PT1 没有小写字母槽位（见 {@link #hasGlyph} 的说明），
+     * 折大写是「能不能显示」的问题，不是「像不像」的问题——不折就会串成 HUD 图标。
+     */
+    public static char glyphChar(char c) {
+        return c >= 'a' && c <= 'z' ? (char) (c - 32) : c;
     }
 
     /**

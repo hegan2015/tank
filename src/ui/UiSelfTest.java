@@ -603,6 +603,17 @@ public final class UiSelfTest {
         a.eqInt("字形图块是原生 8×8", 8, art.glyph('0').getWidth());
         a.eqInt("剩余敌人图标按 asm 拼成 16×8", 16, art.reinforceIcon().getWidth());
         a.eqInt("剩余敌人图标高", 8, art.reinforceIcon().getHeight());
+
+        /*
+         * 小写必须折成大写取块：tile 号等于 ASCII 只对 $20..$5F 成立，
+         * $60..$6F 全是 HUD 图形块（$61 实测全空、$6A/$6E 是坦克图标、
+         * $6B 横杠、$6C/$6D 关卡旗标）。不折的话 "fps" 会画成三面旗子——
+         * 而画面依然"有东西"，肉眼扫一眼很容易放过，所以在这里钉死。
+         */
+        a.eqInt("glyphTile 小写折大写 ('f' 与 'F' 同块)",
+                RomArt.glyphTile('F'), RomArt.glyphTile('f'));
+        a.eqInt("且落在字母区而不是 $60+ 图标区",
+                ChrSheet.BG_TILE_BASE + 0x46, RomArt.glyphTile('f'));
     }
 
     /** 逐行扫描 HUD 区域，返回亮度达标的连续行段 [起, 止]。 */
