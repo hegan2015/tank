@@ -75,7 +75,16 @@ public final class Tuning {
     public static final double PLAYER_BULLET_FAST = 380.0;
     public static final int PLAYER_MAX_BULLETS_LOW = 1;
     public static final int PLAYER_MAX_BULLETS_HIGH = 2;
-    public static final int PLAYER_LIVES = 3;
+    /**
+     * 开局命数。<b>全项目唯一起点</b>：{@link Settings#DEFAULT_LIVES} 引用本常量，
+     * 设置面板与 {@code .settings} 存档都在它之上做覆盖，不再有第二处字面量。
+     *
+     * <p><b>5 是有意的偏离</b>。原版为 3（bc.asm:674-676 {@code LDA #3 / STA Player1_Lives}），
+     * 本作按桌面休闲场景取 5，见 README「已知偏差」。要回到原版体验改这一处即可，
+     * 但自测 {@code TestWorld} 里的期望值是<b>写死的字面量 5</b>，改这里必然报错——
+     * 那是刻意的：常量自己证明自己等于没测（历史上踩过，见 README 变异测试表）。
+     */
+    public static final int PLAYER_LIVES = 5;
     public static final double PLAYER_RESPAWN_DELAY = 1.0;
     public static final double PLAYER_INVULN = 3.0;
     public static final int STAR_MAX = 3;

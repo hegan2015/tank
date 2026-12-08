@@ -259,7 +259,7 @@ public final class TestWorld {
             a.eq("新关卡进入开场", GameState.STAGE_INTRO, w.state());
         }
 
-        a.group("W11 第 10 关通关 → ALL_CLEAR");
+        a.group("W11 末关（STAGE_COUNT）通关 → ALL_CLEAR");
         {
             World w = new World(11L);
             w.debugJumpToStage(Tuning.STAGE_COUNT);
@@ -269,7 +269,7 @@ public final class TestWorld {
             a.eq("末关清场", GameState.STAGE_CLEAR, w.state());
 
             idle(w, (int) Math.ceil(Tuning.CLEAR_DURATION / Tuning.STEP) + 2);
-            a.eq("十关全通 → ALL_CLEAR", GameState.ALL_CLEAR, w.state());
+            a.eq("全 35 关通 → ALL_CLEAR", GameState.ALL_CLEAR, w.state());
         }
 
         a.group("W12 道具效果");
@@ -445,7 +445,10 @@ public final class TestWorld {
             a.isFalse("玩家阵亡不发敌人爆炸音 EXPLODE", has(death, GameEvent.EXPLODE));
         }
 
-        a.group("W16 A16 十关可依次跑通");
+        // 命题只到「结算链路」：debugFinishSpawning 消耗队列不落地，队列空 +
+        // 场上无敌 → STAGE_CLEAR。它证明每关都能进入并通过通关判定，
+        // 不证明玩家真能打完 20 辆（那是 A16，见 README「已知缺口」）。
+        a.group("W16 全部 35 关结算链路：空队列 → STAGE_CLEAR");
         {
             boolean allOk = true;
             for (int s = 1; s <= Tuning.STAGE_COUNT; s++) {
@@ -456,7 +459,7 @@ public final class TestWorld {
                 for (int i = 0; i < 10 && w.state() == GameState.PLAYING; i++) w.step(none());
                 if (w.state() != GameState.STAGE_CLEAR) allOk = false;
             }
-            a.isTrue("10 关都能进入通关态", allOk);
+            a.isTrue("全部 " + Tuning.STAGE_COUNT + " 关空队列后都能判定通关", allOk);
         }
 
         a.group("W17 生成点不重叠不越界");
@@ -679,7 +682,7 @@ public final class TestWorld {
         a.group("W23 破纪录标记（ALL_CLEAR 路径）");
         {
             // 此前 ALL_CLEAR 分支完全不调用 commitHighScore，
-            // 打通 10 关的成绩不会入榜；这条断言钉住修复。
+            // 打通全部关卡的成绩不会入榜；这条断言钉住修复。
             World w = new World((java.nio.file.Path) null, 23L);
             w.debugJumpToStage(Tuning.STAGE_COUNT);
 

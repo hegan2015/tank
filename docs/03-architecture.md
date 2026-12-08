@@ -224,7 +224,7 @@ if (newDir != tank.dir) {
 | `PAUSED` | P/Esc | P/Esc | 否 |
 | `STAGE_CLEAR` | 20 辆清空 | 2s 后 → 下一关或 `ALL_CLEAR` | 否 |
 | `GAME_OVER` | 基地毁 / 命尽 | Enter | 否 |
-| `ALL_CLEAR` | 通过第 10 关 | Enter | 否 |
+| `ALL_CLEAR` | 通过第 35 关（`Tuning.STAGE_COUNT`） | Enter | 否 |
 
 "逻辑是否推进"这一列是 A15 的实现依据：非 `PLAYING` 状态下 `step()` 只更新
 动画计时器，不移动任何实体。
@@ -397,7 +397,7 @@ tank/
     │   ├── EnemyBrain.java       敌人 AI
     │   ├── EnemySpawner.java     生成队列与生成点
     │   ├── EnemyType.java        敌人类型
-    │   ├── StageData.java        10 关字符地图
+    │   ├── StageData.java        35 关字符地图（26 字符/行 + 子块掩码）
     │   ├── Scoring.java          计分
     │   ├── GameState.java        状态枚举
     │   ├── Input.java            输入值对象

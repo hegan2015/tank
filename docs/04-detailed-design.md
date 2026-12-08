@@ -33,13 +33,13 @@
 
 | 常量 | 值 | 说明 |
 | --- | --- | --- |
-| `PLAYER_SPEED` | 72 | px/s，四个星级都不变 |
+| `PLAYER_SPEED` | 45 | px/s，四个星级都不变（原版 60 帧里 48 帧各走 1px，bc.asm:4712-4721 门控；早期表格写 72 是复刻初版取值，`Tuning.PLAYER_SPEED = 45.0` 为准） |
 | `PLAYER_BULLET_SLOW` | 240 | px/s，0 星 |
 | `PLAYER_BULLET_FAST` | 380 | px/s，1~3 星 |
 | `PLAYER_MAX_BULLETS_LOW` | 1 | 0~1 星同屏弹数 |
 | `PLAYER_MAX_BULLETS_HIGH` | 2 | 2~3 星同屏弹数 |
 | `PLAYER_FIRE_CD` | 0.35 | s，枪口冷却 |
-| `PLAYER_LIVES` | 3 | 初始命数 |
+| `PLAYER_LIVES` | 5 | 初始命数。原版为 3（bc.asm:674-676 `LDA #3 / STA Player1_Lives`），本作取 5，属已知偏差；`Settings.DEFAULT_LIVES` 引用本常量，不再另写字面量 |
 | `PLAYER_RESPAWN_DELAY` | 1.0 | s |
 | `PLAYER_INVULN` | 3.0 | s，复活后的短暂无敌 |
 | `HELMET_DURATION` | 5.0 | s，吃头盔后的无敌时长（与时钟语义独立，原先误借用 `CLOCK_DURATION`） |
@@ -787,231 +787,105 @@ void updateClock(double dt) {
 
 ## 9. 关卡数据
 
-### 9.1 字符映射
+### 9.1 编码格式
 
-| 字符 | 地形 |
+每张地图 13 行，每行 13 个 tile，**每个 tile 固定 2 个字符 → 一行 26 字符**。
+
+| 位置 | 含义 |
 | --- | --- |
-| `.` | 空 |
-| `B` | 砖 |
-| `S` | 钢 |
-| `W` | 水 |
-| `G` | 草 |
-| `I` | 冰 |
-| `E` | 基地（2×2 大格，只写左上角那个 E 或四个都写，加载时统一展开） |
+| 首字符 | 地形类型：`.` 空 / `B` 砖 / `S` 钢 / `W` 水 / `G` 草 / `I` 冰 |
+| 次字符 | 该 tile 的 8×8 子块掩码（hex）：bit0=左上、bit1=右上、bit2=左下、bit3=右下 |
 
-加载规则：遇到 `E` 时，把 (6,11)~(7,12) 这 4 个 tile 全部设为 BASE。
-关卡数据里只需在 (6,11) 写一个 `E`，其余三个可写 `E` 或 `.`，加载器会统一覆盖。
+砖与钢按掩码逐格落位，因此「半块砖」「带缺口的墙」能精确复现原版：`B3` 是只有
+上半两格是砖，`Bf` 是整格砖，`Sf` 是整格钢。水/草/冰不分块，一律写 `f`。
 
-### 9.2 十关地图
+**基地不写在数据里**——原版 35 关基地位置完全相同，加载时强制填充（见 §9.3）。
 
-> 约定：第 1 行是顶部，第 13 行是底部。基地固定在 tile (6,11)-(7,12)。
-> 玩家出生 tile (4,12)。敌人生成点 tile (0,0)、(6,0)、(12,0) 必须为空。
+> 早期文档记录的「一行 13 字符、地形字符直接铺满、数据里写 `E` 标基地」是复刻
+> 初版手工设计 10 关时的格式。转录原版 ROM 关卡数据后已换成上述 26 字符编码，
+> `E` 相应废弃；§9.2 旧样例里的 `E` 与 13 字符宽度均属过时，勿再照抄。
 
-**Stage 1**
-```
-.............
-..BB.....BB..
-..BB.....BB..
-.............
-.BB.BBB.BBB.B
-.BB.B...B...B
-....B...B....
-.BB.B...B.BB.
-.BB.BBB.BBB..
-.............
-..BB.....BB..
-.....BBBB....
-.....BEEB....
-```
-构成：12 普通 / 6 快速 / 2 快炮 / 0 装甲
+### 9.2 35 关地图
 
-**Stage 2**
-```
-...B.....B...
-.S.B.BBB.B.S.
-.S...B.B...S.
-.BB..B.B..BB.
-.BB..B.B..BB.
-.....B.B.....
-.II.BBBBB.II.
-.II.......II.
-.BB..BBB..BB.
-.BB..B.B..BB.
-.....B.B.....
-.....BBBB....
-.....BEEB....
-```
-构成：11 / 5 / 3 / 1
+**地图数据以 `src/model/StageData.java` 的 `MAPS` 为唯一来源**（35 张，索引 0 是第 1 关）。
+本文档不再逐张复制全部地图：曾有 10 张样例与代码长期脱节，贴全文只会制造第二个
+需要人工同步的副本。下面两张是真实格式样例。
 
-**Stage 3**
-```
-....B...B....
-.WW.B.S.B.WW.
-.WW...S...WW.
-.BBB..S..BBB.
-...B.BBB.B...
-...B.....B...
-.GBB.BBB.BBG.
-.GBB.....BBG.
-...B.III.B...
-.BBB.III.BBB.
-.....BBB.....
-.....BBBB....
-.....BEEB....
-```
-构成：10 / 5 / 3 / 2
+约定：第 1 行是顶部，第 13 行是底部。基地固定在 tile (6,11)-(7,12)（加载时强制
+填充）；玩家出生 tile (4,12) 必须为空；三个敌人生成 tile (0,0)、(6,0)、(12,0)
+必须无地形阻挡——注意判据是「可站立」而非「整 tile 为空」：原版第 32 关顶行
+两个角都是冰地 `If`（见 `StageData.java` 第 1 行），坦克照样能在那儿落地，
+按「必须是 `.`」判会误报，所以 `TestStage` S3 走 `Collision.terrainFree`。
 
-**Stage 4**
-```
-.SS.......SS.
-.S.BBBBBBB.S.
-...B.....B...
-.BBB.SSS.BBB.
-.B...S.S...B.
-.B.I.S.S.I.B.
-.B.I.....I.B.
-.B.SS.S.SS.B.
-.BB...S...BB.
-..B.BBBBB.B..
-....B...B....
-.....BBBB....
-.....BEEB....
-```
-构成：9 / 5 / 4 / 2
+**Stage 1** —— 构成 18 普通 / 2 快速 / 0 快炮 / 0 装甲
 
-**Stage 5**
 ```
-.....BBB.....
-.WWW.B.B.WWW.
-.....B.B.....
-.BBBBB.BBBBB.
-.B.........B.
-.B.SS.S.SS.B.
-.B.S.....S.B.
-.B.SS.G.SS.B.
-.B....G....B.
-.BBBBB.BBBBB.
-.....B.B.....
-.....BBBB....
-.....BEEB....
+.f.f.f.f.f.f.f.f.f.f.f.f.f
+.fBf.fBf.fBf.fBf.fBf.fBf.f
+.fBf.fBf.fBf.fBf.fBf.fBf.f
+.fBf.fBf.fBfSfBf.fBf.fBf.f
+.fBf.fBf.fB3.fB3.fBf.fBf.f
+.fB3.fB3.fBc.fBc.fB3.fB3.f
+Bc.fBcBc.fB3.fB3.fBcBc.fBc
+S3.fB3B3.fBc.fBc.fB3B3.fS3
+.fBc.fBc.fBfBfBf.fBc.fBc.f
+.fBf.fBf.fBf.fBf.fBf.fBf.f
+.fBf.fBf.fB3.fB3.fBf.fBf.f
+.fBf.fBf.fB8BcB4.fBf.fBf.f
+.f.f.f.f.fBa.fB5.f.f.f.f.f
 ```
-构成：8 / 5 / 4 / 3
 
-**Stage 6**
-```
-.B.S.....S.B.
-.B.S.BBB.S.B.
-...S.B.B.S...
-.III.B.B.III.
-.III.B.B.III.
-.....B.B.....
-BBB.SSSSS.BBB
-...S.....S...
-.G.S.BBB.S.G.
-.G...B.B...G.
-.....B.B.....
-.....BBBB....
-.....BEEB....
-```
-构成：8 / 4 / 4 / 4
+**Stage 2** —— 构成 14 普通 / 4 快速 / 0 快炮 / 2 装甲
 
-**Stage 7**
 ```
-SS.BB...BB.SS
-S..BB...BB..S
-...BBB.BBB...
-.BB.......BB.
-.BB.SSSSS.BB.
-....S.G.S....
-.BB.S.G.S.BB.
-.BB.SSSSS.BB.
-....B...B....
-.BBB.B.B.BBB.
-.....B.B.....
-.....BBBB....
-.....BEEB....
+.f.f.fSf.f.f.fSf.f.f.f.f.f
+.fB3.fSf.f.f.fBf.fBf.fBf.f
+.fBf.f.f.f.fBfBf.fBfSfBf.f
+.f.f.fBf.f.f.f.f.fSf.f.f.f
+Gf.f.fBf.f.fSf.f.fBfGfBfSf
+GfGf.f.f.fBf.f.fSf.fGf.f.f
+.fBfBfBfGfGfGfSf.f.fGfBf.f
+.f.f.fSfGfBf.fBf.fBf.fBf.f
+SfBf.fSf.fBf.fBf.f.f.fBf.f
+.fBf.fBf.fBfBfBf.fBfSfBf.f
+.fBf.fBf.fBfBfBf.f.f.f.f.f
+.fBf.f.f.fB8BcB4.fBf.fBf.f
+.fBf.fBf.fBa.fB5.fBfBfBf.f
 ```
-构成：7 / 4 / 5 / 4
 
-**Stage 8**
-```
-.BBBBBBBBBBB.
-.B.........B.
-.B.WWWWWWW.B.
-.B.W.....W.B.
-.B.W.SSS.W.B.
-.B.W.S.S.W.B.
-.B.W.S.S.W.B.
-.B.W.SSS.W.B.
-.B.W.....W.B.
-.B.WWWWWWW.B.
-.B....G....B.
-.....BBBB....
-.....BEEB....
-```
-构成：7 / 4 / 4 / 5
-
-**Stage 9**
-```
-SSS.......SSS
-S.BBBBBBBBB.S
-..B.......B..
-.BB.SSSSS.BB.
-.B..S...S..B.
-.B..S.G.S..B.
-.B..S.G.S..B.
-.BB.SSSSS.BB.
-.BB.......BB.
-..B.BBBBB.B..
-.....B...B...
-.....BBBB....
-.....BEEB....
-```
-构成：6 / 4 / 5 / 5
-
-**Stage 10**
-```
-S.B.S.B.B.S.B
-S.B.S.B.B.S.B
-..G...G...G..
-.BBBBBBBBBBB.
-.B.S.S.S.S.B.
-.B.S.S.S.S.B.
-.B.S.S.S.S.B.
-.BBBBBBBBBBB.
-..G...G...G..
-S.B.S.B.B.S.B
-.....B.B.....
-.....BBBB....
-.....BEEB....
-```
-构成：6 / 4 / 5 / 5（全部为快速以上，最终关）
-
-> **注**：以上地图由 `StageData` 内置，`SelfTest` 会逐关校验：
-> 每行 13 字符、共 13 行、基地 4 个 tile 全为 E、三个生成点区域为空、
-> 玩家出生点为空。**任何一张图写错，测试直接失败**。
+> **注**：`TestStage` 分 7 组逐关断言（组名即 `src/model/TestStage.java` 里的
+> `a.group(...)`）：**S1** 关卡数 = 35 且每关构成 = 20 辆、**S2** 每关 13 行且每行
+> 26 字符、**S3** 三个敌人生成点可站立、**S4** 玩家出生点 tile 字符为 `.`、
+> **S5** 加载后基地 4 tile 全为 BASE、**S6** 玩家出生点可站立、
+> **S7** 地形类型字符与掩码字符合法。**任何一张图写错，测试直接失败。**
 
 ### 9.3 关卡加载
 
+见 `StageData.load(int stage)`，要点：
+
 ```java
-public static Grid load(int stage) {
-    Grid g = new Grid();
-    String[] map = MAPS[stage - 1];
-    for (int ty = 0; ty < TILES; ty++) {
-        for (int tx = 0; tx < TILES; tx++) {
-            char ch = map[ty].charAt(tx);
-            byte t = switch (ch) { case 'B' -> BRICK; case 'S' -> STEEL; case 'W' -> WATER;
-                                   case 'G' -> GRASS; case 'I' -> ICE; case 'E' -> BASE; default -> EMPTY; };
-            if (t != EMPTY) g.fillTile(tx, ty, t);
-        }
+for (int tx = 0; tx < Tuning.TILES; tx++) {
+    char type = row.charAt(tx * 2);              // 首字符 → 地形类型
+    int  bits = hexBits(row.charAt(tx * 2 + 1)); // 次字符 → 子块掩码
+    byte t = typeOf(type);
+    if (t == TileType.BRICK || t == TileType.STEEL) {
+        // 1 个 16px tile = 2×2 个 8px cell，按 4 bit 逐格落位
+        if ((bits & 0b0001) != 0) g.set(tx * 2,     ty * 2,     t);
+        if ((bits & 0b0010) != 0) g.set(tx * 2 + 1, ty * 2,     t);
+        if ((bits & 0b0100) != 0) g.set(tx * 2,     ty * 2 + 1, t);
+        if ((bits & 0b1000) != 0) g.set(tx * 2 + 1, ty * 2 + 1, t);
+    } else if (t != TileType.EMPTY) {
+        g.fillTile(tx, ty, t);                   // 水/草/冰整格落位
     }
-    // 强制基地 2×2
-    for (int ty = 11; ty <= 12; ty++)
-        for (int tx = 6; tx <= 7; tx++)
-            g.fillTile(tx, ty, BASE);
-    return g;
 }
+// 末尾强制基地 2×2 大格完整（数据里不记录，避免 35 张图重复同一处）
+for (int ty = Grid.BASE_TY; ty < Grid.BASE_TY + Tuning.BASE_TILES; ty++)
+    for (int tx = Grid.BASE_TX; tx < Grid.BASE_TX + Tuning.BASE_TILES; tx++)
+        g.fillTile(tx, ty, TileType.BASE);
 ```
+
+`hexBits` 对非法字符返回 `0b1111`（整格），但合法与否由 `TestStage` 的
+「非法字符总数 = 0」断言兜住，不会静默变成一堵实心墙。
 
 ---
 
@@ -1164,6 +1038,11 @@ if (!Collision.tankCanOccupy(w, spawnRect, null)) { respawnTimer = 0.5; return; 
 
 `SelfTest` 按此表逐条实现，编号与需求文档的 A1~A16 对应。
 
+> **口径说明**：本表是**设计期**的用例名与覆盖面清单，不是代码里的函数名索引。
+> 实际实现把多项合并或改名（例如 `testGridConversion` / `testPassMatrix` 落在
+> `TestGrid`、`TestCollision` 的分组断言里），以 `src/model/SelfTest.java` 与
+> `Test*.java` 的 `a.group(...)` 为准；需求编号 A1~A16 的覆盖关系见需求文档 §A。
+
 | 用例 | 断言 | 对应需求 |
 | --- | --- | --- |
 | `testGridConversion` | tile→cell 换算正确，26×26 全覆盖 | A1 |
@@ -1178,10 +1057,10 @@ if (!Collision.tankCanOccupy(w, spawnRect, null)) { respawnTimer = 0.5; return; 
 | `testPowerUps` | 6 种道具效果；铁锹到期恢复砖 | A10 |
 | `testBulletClash` | 玩家弹 vs 敌弹 → 双消 | A11 |
 | `testSnap` | x=13 转向 → 16；x=20 → 24；x=30 → 32 | A12 |
-| `testStageDataLegal` | 10 关全部合法（尺寸/基地/生成点/出生点） | A13 |
+| `testStageDataLegal` | 35 关全部合法（尺寸/基地/生成点/出生点） | A13 |
 | `testScoring` | 计分表；最高分原子写入与损坏回退 | A14 |
 | `testPauseFreeze` | 暂停后 step 不改变任何实体坐标 | A15 |
-| `testFullRun` | 固定种子下脚本化清空一关 | A16 |
+| ~~`testFullRun`~~ | ~~固定种子下脚本化清空一关~~ | **A16 未实现**：机器人打不出稳定通关（调试最好成绩 8/35），见 README「已知缺口」；现有 `TestWorld` W16 只覆盖结算链路 |
 | `testModelNoAwт` | `src/model/**` 不含 awt/swing import | 架构 §2.1 |
 | `testWaterBlocksTankNotBullet` | 水同时验证两个方向 | C4 |
 | `testGrassLayers` | 草对碰撞放行 | C5 |

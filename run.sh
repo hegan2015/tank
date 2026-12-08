@@ -74,7 +74,7 @@ case "$MODE" in
     compile
     echo
     # 两段自测，set -e 保证任一段失败即中止，退出码可直接给 CI。
-    #   1) model.SelfTest —— 规则内核（碰撞/砖墙/星级/道具/状态机/十关）
+    #   1) model.SelfTest —— 规则内核（碰撞/砖墙/星级/道具/状态机/35 关）
     #   2) ui.UiSelfTest  —— 渲染像素、HUD 版面、输入栈、音频素材与波形
     java -cp "$CP" model.SelfTest
     java -Djava.awt.headless=true -Dtank.home="$APP_DIR" -cp "$CP" ui.UiSelfTest

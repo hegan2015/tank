@@ -52,3 +52,9 @@ assets/*.nes
 .idea/
 *.iml
 .vscode/
+
+# Agent 会话台账（任务/证据/假设记录），属本机运行态而非项目内容
+.codeagent/
+
+# 编辑前的临时备份，防止 .bak 混进版本库（曾跟踪过一份十关版 StageData.java.bak）
+*.bak

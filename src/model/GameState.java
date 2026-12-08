@@ -21,7 +21,7 @@ public enum GameState {
     STAGE_CLEAR,
     /** 失败（基地被毁或命尽）。 */
     GAME_OVER,
-    /** 十关全通。 */
+    /** 全部 {@link Tuning#STAGE_COUNT} 关通关。 */
     ALL_CLEAR;
 
     /** 该状态下实体是否推进。 */

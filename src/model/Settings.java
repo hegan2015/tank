@@ -40,8 +40,15 @@ public final class Settings {
     /** 速度倍率步进，供运行时按键微调。 */
     public static final double SPEED_STEP = 0.05;
 
-    /** 默认命数：本作取 5（原版 3）。 */
-    public static final int DEFAULT_LIVES = 5;
+    /**
+     * 默认命数。<b>这里不写数字</b>：值的唯一出处是 {@link Tuning#PLAYER_LIVES}，
+     * 本项只是把它接进可被玩家覆盖的设置。
+     *
+     * <p>曾经两处各写一份字面量（{@code Tuning.PLAYER_LIVES = 3} 与
+     * {@code DEFAULT_LIVES = 5}），而 {@code Tuning} 那份<b>零引用</b>——改它
+     * 什么都不会发生，等于埋了个假开关。现收敛为单一来源。
+     */
+    public static final int DEFAULT_LIVES = Tuning.PLAYER_LIVES;
     /** 默认速度倍率：设计原速。 */
     public static final double DEFAULT_SPEED = 1.0;
     /** 默认静音状态：默认开声音。 */
