@@ -537,6 +537,72 @@ public final class UiSelfTest {
             int gap = cardGap(img, x0, H);
             a.isTrue(names[i] + "：状态卡与分数卡间隙 " + gap + "px ≥ 4（不粘连）", gap >= 4);
         }
+
+        hudGlyphChannelTests(a);
+    }
+
+    /**
+     * U8d：HUD 的 ASCII 串是否**真的**走了 CHR 字形通路。
+     *
+     * <p>U8c 只保证「没排版事故」，矢量回退同样能过，所以它证明不了接线成功。
+     * {@code RomArt.glyph()} 一旦被 Renderer 漏调用，画面看起来完全正常却仍是
+     * 手绘字形——这个缺陷只能靠像素颜色来钉：CHR 字形是 NES 组 3 的 c3，
+     * 实测恒为纯白 #FFFFFF，而矢量用的 {@code Theme.HUD_TEXT} 是 #E8EDF3，
+     * 两者在 24bit 上精确可分。
+     *
+     * <p>只在有 CHR 时断言：无 ROM 走矢量通路，本来就没有图块可画。
+     */
+    private static void hudGlyphChannelTests(Asserts a) {
+        if (!RomAssets.available()) {
+            return;
+        }
+        a.group("U8d HUD 字形通路：ASCII 串确实画的是 CHR 图块");
+
+        World w = new World(7L);
+        w.debugJumpToStage(12);              // 两位数关卡号，顺带压到最宽的一档
+        Renderer r = new Renderer();
+        Dimension pref = r.preferredSize();
+        BufferedImage img = new BufferedImage(pref.width, pref.height,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            r.paint(g, w, true);             // 带调试串，连 "60 fps" 一起覆盖
+        } finally {
+            g.dispose();
+        }
+        int x0 = r.fieldSize().width;
+
+        int chrWhite = 0, vecWhite = 0;
+        int rightmost = 0;
+        for (int y = 0; y < pref.height; y++) {
+            for (int x = x0; x < pref.width; x++) {
+                int rgb = img.getRGB(x, y) & 0xFFFFFF;
+                if (rgb == 0xFFFFFF) {
+                    chrWhite++;
+                    rightmost = Math.max(rightmost, x - x0);
+                } else if (rgb == (Theme.HUD_TEXT.getRGB() & 0xFFFFFF)) {
+                    vecWhite++;
+                }
+            }
+        }
+        a.isTrue("HUD 里出现 CHR 字形像素（实测 " + chrWhite + " 个纯白）", chrWhite > 200);
+        a.isTrue("ASCII 串没有残留矢量字形（实测 " + vecWhite + " 个 #E8EDF3）",
+                vecWhite == 0);
+
+        /*
+         * 宽度闸门：drawAscii 在串会越过面板右内边时整串回退矢量，
+         * 所以 CHR 像素的最右列必须落在 innerW 之内。上面 vecWhite==0 已经
+         * 保证没有回退发生，这条再把「没画到窗外」单独钉住。
+         */
+        int innerRight = Renderer.HUD_W * Theme.SCALE - Theme.S5;
+        a.isTrue("最右 CHR 字形列 " + rightmost + " ≤ 面板右内边 " + innerRight,
+                rightmost <= innerRight);
+
+        // 网格必须是 8 的整数倍，否则 NES 图块会被非整数倍放大切行。
+        RomArt art = new RomArt(RomAssets.chr());
+        a.eqInt("字形图块是原生 8×8", 8, art.glyph('0').getWidth());
+        a.eqInt("剩余敌人图标按 asm 拼成 16×8", 16, art.reinforceIcon().getWidth());
+        a.eqInt("剩余敌人图标高", 8, art.reinforceIcon().getHeight());
     }
 
     /** 逐行扫描 HUD 区域，返回亮度达标的连续行段 [起, 止]。 */

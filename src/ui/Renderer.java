@@ -962,9 +962,11 @@ public final class Renderer {
                 cardX, scoreTop, cardW, scoreH + Theme.S4, radius, radius));
 
         // ---- 标题
-        g.setFont(fontLabel);
         g.setColor(Theme.HUD_ACCENT);
-        g.drawString("BATTLE CITY", x, y + fmLabel.getAscent());
+        // "BATTLE CITY" 全 ASCII，11 字符 * 16 = 176 ≤ innerW，可整串走 CHR；
+        // 若换更大档位（GLYPH_BIG=24 → 264px）就会溢出，届时必须回退矢量。
+        drawAscii(g, "BATTLE CITY", fontLabel, Theme.HUD_ACCENT, x,
+                y + fmLabel.getAscent(), GLYPH_SMALL);
         y += fmLabel.getHeight() + Theme.S2;
         g.setColor(Theme.HUD_RULE);
         g.fillRect(x, y, innerW, 1);
@@ -973,26 +975,53 @@ public final class Renderer {
         // ---- 敌方残存（雷达网格）
         y = section(g, x, y, innerW, "敌方残存");
         int remaining = Math.max(0, w.enemiesRemaining());
+        /*
+         * 有 CHR 时用 ROM 自己的 $6A 图标（RomArt.reinforceIcon，16×8 双块），
+         * 它是 asm 里唯一有明确出处的 HUD 图标：Reinforcement_Icons
+         * （probe/bc.asm:3131）。矢量版 tinyTank 保留作无 ROM 回退。
+         * 纵向在 iconSize 高的槽位里居中，宽度不变，所以 perRow/行高都不用改。
+         */
+        boolean romIcon = romArt.chr().isLoaded();
+        int iconH = iconSize / 2;   // $6A 是 16×8，宽:高 = 2:1
         for (int i = 0; i < Tuning.ENEMY_PER_STAGE; i++) {
             int ix = x + (i % perRow) * (iconSize + iconGap);
             int iy = y + (i / perRow) * (iconSize + iconGap);
             if (i < remaining) {
-                tinyTank(g, ix, iy, iconSize, Theme.ENEMY_NORMAL);
+                if (romIcon) {
+                    g.drawImage(romArt.reinforceIcon(), ix, iy + (iconSize - iconH) / 2,
+                            iconSize, iconH, null);
+                } else {
+                    tinyTank(g, ix, iy, iconSize, Theme.ENEMY_NORMAL);
+                }
             } else {
                 g.setColor(Theme.HUD_RULE);
-                g.drawRect(ix + 1, iy + iconSize / 3, iconSize - 2, iconSize / 2);
+                if (romIcon) {
+                    // 空位用同尺寸的方框，才能和 CHR 图标排成整齐的网格
+                    g.drawRect(ix, iy + (iconSize - iconH) / 2, iconSize, iconH);
+                } else {
+                    g.drawRect(ix + 1, iy + iconSize / 3, iconSize - 2, iconSize / 2);
+                }
             }
         }
         y += rows * (iconSize + iconGap) + blockGap;
 
         // ---- 关卡
         y = section(g, x, y, innerW, "关卡");
-        g.setFont(fontHead);
         g.setColor(Theme.HUD_TEXT);
-        g.drawString(String.valueOf(w.stage()), x, y + fmHead.getAscent());
-        g.setFont(fontLabel);
+        String stageStr = String.valueOf(w.stage());
+        drawAscii(g, stageStr, fontHead, Theme.HUD_TEXT, x,
+                y + fmHead.getAscent(), GLYPH_BIG);
         g.setColor(Theme.HUD_FAINT);
-        g.drawString("/ " + Tuning.STAGE_COUNT, x + Theme.S6, y + fmHead.getAscent());
+        /*
+         * 后缀的起点必须让开主数字。矢量版字号 20px、等宽 charWidth=12，两位数
+         * 已占到 24px，而原来写死的偏移只有 Theme.S6=21px，本身就压字 3px；
+         * CHR 版一档 24px，两位数占 48px，再沿用 S6 会整串叠在一起。
+         * 故取「主数字实际宽度」与「至少留 S6」的较大者。
+         */
+        int stageSuffixX = x + Math.max(Theme.S6,
+                Math.max(fmHead.charWidth('0'), GLYPH_BIG) * stageStr.length());
+        drawAscii(g, "/ " + Tuning.STAGE_COUNT, fontLabel, Theme.HUD_FAINT,
+                stageSuffixX, y + fmHead.getAscent(), GLYPH_SMALL);
         y += fmHead.getHeight() + blockGap;
 
         // ---- 命
@@ -1033,9 +1062,10 @@ public final class Renderer {
         int stageTotal = Math.max(1, Tuning.ENEMY_PER_STAGE);
         int killed = (w.spawner() == null ? 0 : w.spawner().killed());
         double ratio = Math.min(1.0, killed / (double) stageTotal);
-        g.setFont(fontLabel);
         g.setColor(Theme.HUD_TEXT);
-        g.drawString(killed + " / " + stageTotal, x, y + lineH);
+        // "12 / 20" 全是可放行字符（含空格与斜杠 $2F），6~7 字符 * 16 = 112 ≤ 192
+        drawAscii(g, killed + " / " + stageTotal, fontLabel, Theme.HUD_TEXT,
+                x, y + lineH, GLYPH_SMALL);
         int barY = y + Theme.px(14);
         g.setColor(Theme.HUD_RULE);
         g.fillRect(x, barY, innerW, barH);
@@ -1045,6 +1075,9 @@ public final class Renderer {
         g.drawRect(x, barY, innerW, barH);
         y = barY + barH + Theme.S4;
 
+        // drawAscii 走 CHR 分支时不会改 Graphics 的字体，凡是后面还要 drawString
+        // 的地方都必须自己 setFont，否则继承到不确定的上一档字体。
+        g.setFont(fontLabel);
         g.setColor(Theme.HUD_DIM);
         g.drawString("场上 " + w.enemiesAlive(), x, y + lineH);
         y = y + lineH + blockGap;
@@ -1089,18 +1122,28 @@ public final class Renderer {
         g.setColor(Theme.HUD_DIM);
         g.drawString("分数", x, scoreBase[0]);
 
-        g.setFont(fontHead);
         g.setColor(Theme.HUD_TEXT);
-        g.drawString(formatScore(w.score()), x, scoreBase[1]);
+        // 大分数是纯 ASCII，走 CHR；8 位数加千分位共 9 字符 = 216px > 192px 时
+        // 由 drawAscii 的宽度闸门整串回退矢量，不会画到面板外。
+        drawAscii(g, formatScore(w.score()), fontHead, Theme.HUD_TEXT, x,
+                scoreBase[1], GLYPH_BIG);
 
         g.setFont(fontLabel);
         g.setColor(Theme.HUD_FAINT);
-        g.drawString("最高 " + formatScore(w.highScore()), x, scoreBase[2]);
+        /*
+         * ROM 里没有中文字块，所以「最高」这串必须拆开：汉字继续用矢量字体，
+         * 后面的数字仍走 CHR。偏移用矢量实测宽，不能用字符数乘算——汉字在
+         * MONOSPACED 下是双宽，按 length 算会少让一位、造成叠字。
+         */
+        String hiLabel = "最高 ";
+        g.drawString(hiLabel, x, scoreBase[2]);
+        drawAscii(g, formatScore(w.highScore()), fontLabel, Theme.HUD_FAINT,
+                x + fmLabel.stringWidth(hiLabel), scoreBase[2], GLYPH_SMALL);
 
         if (showDebug) {
-            g.setFont(fontLabel);
             g.setColor(Theme.HUD_DIM);
-            g.drawString("60 fps", x, pad + fmLabel.getHeight());
+            drawAscii(g, "60 fps", fontLabel, Theme.HUD_DIM, x,
+                    pad + fmLabel.getHeight(), GLYPH_SMALL);
         }
     }
 
@@ -1126,6 +1169,71 @@ public final class Renderer {
         return label.getAscent() + label.getDescent()          // 「分数」整行
                 + gap + head.getAscent() + head.getDescent()   // 大分数整行
                 + gap + label.getAscent() + label.getDescent(); // 「最高」整行
+    }
+
+    /**
+     * HUD 字形的网格边长（屏幕像素）。必须是 8 的整数倍——NES 图块是 8×8，
+     * 非整数倍放大即便有 NEAREST_NEIGHBOR 也会丢行。
+     *
+     * <ul>
+     *   <li>{@code GLYPH_BIG=24}：对应 fontHead（字盒 24px）。7 字符的
+     *       {@code "999,999"} 占 168px，落在可用宽
+     *       {@code HUD_W*SCALE - 2*S5 = 192} 内。</li>
+     *   <li>{@code GLYPH_SMALL=16}：对应 fontLabel（字盒 18px）。11 字符的
+     *       "BATTLE CITY" 占 176px ≤ 192。</li>
+     * </ul>
+     * 换档位前先重算这两条不等式；超宽由 {@link #drawAscii} 的 limitX 闸门
+     * 自动整串回退矢量，不会画到面板外。
+     */
+    private static final int GLYPH_BIG = 24;
+    private static final int GLYPH_SMALL = 16;
+
+    /**
+     * 用 ROM 的 CHR 字形画一串 ASCII，串里只要有一个字块 ROM 没有就**整串**
+     * 退回矢量字体（混用两种字形比统一用矢量更难看）。
+     *
+     * <p>原版 HUD 不走精灵，而是把字符串原样写进背景 nametable：
+     * {@code String_to_Screen_Buffer}（bc.asm:3602-3622）中间没有任何码表转换，
+     * 而本 ROM 的 PT1 里 tile 号等于 ASCII 码，故 {@link RomArt#glyph} 直接取块。
+     *
+     * <p>纵向对齐**沿用调用点原有的基线**，不改 {@link #scoreBaselines} 与
+     * {@code section} 的排版：字形在 8×8 块内的墨迹实测只占 row 0..6（row 7 全空，
+     * 十个数字逐一 dump 过），所以顶边取 {@code 基线 - 7*px/8} 就能让图块墨迹正好
+     * 坐在基线上，与矢量字（ascent 14/19）几乎同高。这样 U8b/U8c 的行距、单条
+     * 墨迹带高度、卡片间隙三条像素断言不会因为接了图块而变形。
+     *
+     * <p><b>宽度闸门</b>：网格是等宽整数倍，串一长就比矢量版宽（fontLabel 的
+     * charWidth 只有 9px，而 {@code GLYPH_SMALL}=16px）。超出面板右内边的串
+     * 一律整串回退矢量，避免把数字画到窗口外。
+     *
+     * @param px  字形边长，取 {@link #GLYPH_BIG} / {@link #GLYPH_SMALL}
+     * @return 是否整串走了 CHR
+     */
+    private boolean drawAscii(Graphics2D g, String s, Font font, Color color,
+                              int x, int baseline, int px) {
+        if (romArt.chr().isLoaded() && s.length() > 0) {
+            boolean all = true;
+            for (int i = 0; i < s.length() && all; i++) {
+                all = RomArt.hasGlyph(s.charAt(i));
+            }
+            // 面板右内边 = 战场宽 + HUD 宽 - 内边距（与 drawHud 的 pad 同源）。
+            // 这里必须写 Theme.SCALE：本方法的参数名是 s（字符串），会遮蔽
+            // 字段 s（缩放倍数），直接写 s 就是字符串乘法。
+            int right = (Tuning.FIELD + HUD_W) * Theme.SCALE - Theme.S5;
+            if (all && x + (s.length() - 1) * px + px <= right) {
+                int top = baseline - px + px / 8;
+                for (int i = 0; i < s.length(); i++) {
+                    char c = s.charAt(i);
+                    if (c == ' ') continue;   // $20 全空，省一次 blit
+                    g.drawImage(romArt.glyph(c), x + i * px, top, px, px, null);
+                }
+                return true;
+            }
+        }
+        g.setFont(font);
+        g.setColor(color);
+        g.drawString(s, x, baseline);
+        return false;
     }
 
     /** 画一个 HUD 分区标题 + 分隔线，返回下一行 y。 */

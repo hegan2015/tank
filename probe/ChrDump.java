@@ -20,25 +20,38 @@ public final class ChrDump {
     private ChrDump() { }
 
     static final int[][] SP = NesPalette.spritePalette();
+    /** 背景表：HUD 字形用，与精灵表同名组号色值不同，反查不可混用。 */
+    static final int[][] LV = NesPalette.levelPalette();
 
     /**
-     * 像素 → 子调色板色号。透明（drawSpriteTile 跳过色号 0）与真正的 0 在
-     * 精灵层是同一含义，故都记 0。
+     * 像素 → 子调色板色号。透明（色号 0 被跳过）与真正的 0 是同一含义，故都记 0。
+     *
+     * <p>反查必须用**该通路自己那张贴图**：HUD 字形走背景表 LevelPalette，
+     * 若拿精灵表反查，同一个 NES 索引解出的 RGB 不同，会把每个像素都判成串色。
      */
-    static int code(BufferedImage img, int x, int y, int group) {
+    static int code(BufferedImage img, int x, int y, int group, int[][] palette) {
         int argb = img.getRGB(x, y);
         if ((argb >>> 24) == 0) return 0;
         int rgb = argb & 0xFFFFFF;
         for (int c = 1; c < 4; c++) {
-            if ((NesPalette.rgb(SP[group][c]) & 0xFFFFFF) == rgb) return c;
+            if ((NesPalette.rgb(palette[group][c]) & 0xFFFFFF) == rgb) return c;
         }
         return -1;   // 串色：该像素不在指定子调色板内
     }
 
+    static int code(BufferedImage img, int x, int y, int group) {
+        return code(img, x, y, group, SP);
+    }
+
     static void dump(PrintWriter pw, String key, BufferedImage img, int group) {
+        dump(pw, key, img, group, SP);
+    }
+
+    static void dump(PrintWriter pw, String key, BufferedImage img, int group,
+                     int[][] palette) {
         for (int y = 0; y < img.getHeight(); y++) {
             for (int x = 0; x < img.getWidth(); x++) {
-                pw.println(key + " " + x + " " + y + " " + code(img, x, y, group));
+                pw.println(key + " " + x + " " + y + " " + code(img, x, y, group, palette));
             }
         }
     }
@@ -73,6 +86,12 @@ public final class ChrDump {
             for (int n = 0; n < 6; n++) {
                 bad += check(pw, "bonus" + n, art.bonusSprite(n), 2);
             }
+            // HUD 字形（背景表 PT1，组 3）：证明 tile 号 == ASCII 的通路可复现
+            for (String g : new String[] {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+                                          "H", "I", "S", "C", "O", "R", "E", "P", "L", "A", "Y"}) {
+                bad += check(pw, "glyph_" + g, art.glyph(g.charAt(0)), 3, LV);
+            }
+            bad += check(pw, "reinforce", art.reinforceIcon(), 3, LV);
             for (int f = 0; f < 4; f++) {
                 bad += check(pw, "respawn" + f, art.respawnSprite(f), 3);
             }
@@ -93,11 +112,16 @@ public final class ChrDump {
     }
 
     static int check(PrintWriter pw, String key, BufferedImage img, int group) {
-        dump(pw, key, img, group);
+        return check(pw, key, img, group, SP);
+    }
+
+    static int check(PrintWriter pw, String key, BufferedImage img, int group,
+                     int[][] palette) {
+        dump(pw, key, img, group, palette);
         int bad = 0;
         for (int y = 0; y < img.getHeight(); y++) {
             for (int x = 0; x < img.getWidth(); x++) {
-                if (code(img, x, y, group) < 0) bad++;
+                if (code(img, x, y, group, palette) < 0) bad++;
             }
         }
         return bad;

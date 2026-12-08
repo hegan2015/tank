@@ -382,6 +382,95 @@ public final class RomArt {
         return sprite16(explosionTile(frame), 3, SPRITE_PAL);
     }
 
+    // ---------------------------------------------------------------- HUD 字形
+    /**
+     * HUD 字形图块号。
+     *
+     * <p>原版 HUD 不走精灵，而是把字符串**直接写进背景 nametable**：
+     * {@code String_to_Screen_Buffer}（bc.asm:3602-3622）逐字节
+     * {@code LDA (LowPtr_Byte),Y} 后原样 {@code STA} 到 PPU 地址，
+     * 中间没有任何码表转换，所以 ROM 里的字面量本身就是 tile 号——
+     * 例如 {@code aHiscore:.BYTE "HISCORE"}（bc.asm:3098）与
+     * {@code Reinforcement_Icons:.BYTE $6A,$6A,$FF}（bc.asm:3131）。
+     *
+     * <p>实测本 ROM 的 PT1 里 tile 号**等于 ASCII 码**：$48='H'、$49='I'、
+     * $53='S'、$43='C'、$4F='O'、$52='R'、$45='E' 七个字母逐一可辨，
+     * $30..$39 = '0'..'9'（$30 确为 0；$3A 只有底部两点，不是数字）。
+     * 故无需自造映射表，直接 {@code BG + ord(c)}。
+     *
+     * <p><b>ROM 里没有中文</b>：A-Z/0-9 之外的槽位是空白或图形块，所以 HUD 的
+     * 中文标签只能继续用矢量字体，本通道只覆盖数字与 ASCII。
+     */
+    public static int glyphTile(char c) {
+        return BG + (c & 0xFF);
+    }
+
+    /**
+     * 本 ROM 的 HUD 字形是否覆盖该字符（不可辨的一律 false，由调用方回退矢量）。
+     *
+     * <p>除 0-9 / A-Z 外，额外放行三个**逐块 dump 过**的槽位：
+     * <ul>
+     *   <li>{@code ' '} $20：非零位 0，是真空白，跳格语义正确；</li>
+     *   <li>{@code ','} $2C：实测是带尾巴的弧，即逗号，分数千分位要用；</li>
+     *   <li>{@code '/'} $2F：实测是斜杠，「已击杀 / 总数」要用。</li>
+     * </ul>
+     * <b>{@code '+'}($2B) 与 {@code '-'}($2D) 不放行</b>：两块 dump 出来都不是
+     * 十字／横杠，而是同一条从右上到左下的斜撇（$2B 非零 20 位、$2D 非零 13 位，
+     * 只是撇的长短不同），画进 HUD 会被读成别的符号，所以命数溢出标记「+N」
+     * 继续走矢量。
+     */
+    public static boolean hasGlyph(char c) {
+        return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z'
+                || c == ' ' || c == ',' || c == '/';
+    }
+
+    /**
+     * HUD 字形图块（背景表 PT1，色号 0 透明）。
+     *
+     * <p>子调色板取组 3 是<b>可见性取舍，不是 asm 取证</b>：原版 HUD 与战场共用
+     * 整张背景调色板，具体组号由 nametable 属性字节决定，我没有解出 HUD 区域的
+     * 属性值。这里按实测亮度定：组 3 的 c1..c3 = NES $00/$10/$20 → 亮度
+     * 101/173/255，数字主体落在 c3（白 255）；组 0 的 c2 亮度仅 35，画出来发暗。
+     *
+     * <p><b>必须走透明模式</b>：色号 0 是 NES $0F 纯黑，若不透明地铺出去会在
+     * HUD 卡片上打出黑底，而 {@code UiSelfTest.cardGap()} 靠精确匹配卡片色来数
+     * 卡片，黑块会让「卡片不粘连」的断言失真。
+     */
+    public BufferedImage glyph(char c) {
+        return tile(glyphTile(c), 3, LEVEL_PAL, true);
+    }
+
+    /**
+     * 剩余敌人图标：$6A 两块**左右并排**拼成 16×8，返回原生分辨率。
+     *
+     * <p>取证：{@code Reinforcement_Icons:.BYTE $6A,$6A,$FF}（probe/bc.asm:3131，
+     * 全 PRG 里这一串只命中 1 处，不存在歧义），由
+     * {@code ReinforceToRAM}（bc.asm:1618-1626）交 {@code String_to_Screen_Buffer}
+     * 原样写进背景；而 {@code PointAt_RightScrnColumn} 的注释
+     * "info column has always two tiles"（bc.asm:1606）说明每个图标占**两个 tile**，
+     * 即 16 宽 8 高，不是单块 8×8。
+     *
+     * <p>出场时换成 {@code Empty_Tile:.BYTE $11}（bc.asm:3134，函数体 1632-1640）——
+     * 也就是原版"图标会随出场减少"，与本工程 {@code enemiesRemaining()}
+     * 递减的画法一致。
+     */
+    public BufferedImage reinforceIcon() {
+        if (reinforceCache != null) {
+            return reinforceCache;
+        }
+        BufferedImage img = new BufferedImage(16, ChrSheet.TILE_SIZE,
+                BufferedImage.TYPE_INT_ARGB);
+        // 两块同字节，各自画进左右半格；透明模式与 glyph() 一致（色号 0 不铺黑底）
+        for (int col = 0; col < 2; col++) {
+            chr.drawSpriteTile(img, BG + 0x6A, col * ChrSheet.TILE_SIZE, 0, 3, LEVEL_PAL);
+        }
+        reinforceCache = img;
+        return img;
+    }
+
+    /** {@link #reinforceIcon()} 的懒加载缓存——HUD 每帧要摆 20 个，不能每帧新建。 */
+    private BufferedImage reinforceCache;
+
     /**
      * 调色板表 → 稳定的小整数槽号。用 identity 映射而不是 {@code hashCode}，
      * 因为数组的 hashCode 会碰撞，而这里碰撞就意味着串色。

@@ -117,6 +117,15 @@ def main():
     for k in range(4):
         emit(out, "bigboom%d" % k, sprite16_bits(chr_, 0xD1 + k * 4))
 
+    # HUD 字形：背景表 PT1，tile 号 == ASCII。依据是 String_to_Screen_Buffer
+    # （定义在 bc.asm:3602，循环体 3616-3623）逐字节 LDA (LowPtr_Byte),Y / STA
+    # 直写，中间没有码表转换；实测 aHiscore（bc.asm:3098）的 "HISCORE"
+    # 七字节在 PT1 逐一成形。
+    for ch in "0123456789HISCOREPLAY":
+        emit(out, "glyph_" + ch, tile_bits(chr_, 256 + ord(ch)))
+    # 剩余敌人图标 $6A（定义 bc.asm:3131，被 ReinforceToRAM 于 1618-1626 引用）
+    emit(out, "reinforce", tile_bits(chr_, 256 + 0x6A))
+
     sys.stdout.write("\n".join(out) + "\n")
 
 
