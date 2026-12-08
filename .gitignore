@@ -28,12 +28,19 @@ patch_*.py
 tmp_*.py
 .WidthProbe.java
 
+# 调试期的工作目录（探针 class、截图、日志，全部可再生）
+.tmp/
+
 # 原版游戏素材与反汇编：Namco 版权资产，不随仓库分发。
 # 关卡数据（probe/ref/stages/）是复现 StageData.java 所需的输入，予以保留。
 probe/nsf/
 probe/bc.asm
 probe/disasm/
 probe/ref/*.png
+
+# ROM 逆向分析脚本：里面写死了本机 ROM 绝对路径（换机器即失效），
+# 且 bc.asm 本身不入库，这些脚本 clone 后也跑不起来，故仅留本地。
+probe/rom/
 
 # 系统与编辑器
 .DS_Store

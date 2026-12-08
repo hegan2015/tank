@@ -110,28 +110,42 @@ public final class Theme {
     public static final Color HUD_ACCENT_DIM = new Color(0x8A6D1B);
 
     // ================================================================ 地形
-    /** 砖墙主体：暖橙红。 */
-    public static final Color BRICK       = new Color(0xB45309);
-    /** 砖墙高光：用于画砖缝，让 8px 缺口一眼可辨。 */
-    public static final Color BRICK_LIGHT = new Color(0xD97706);
-    /** 砖缝暗线，勾出单块砖的轮廓。 */
-    public static final Color BRICK_DARK  = new Color(0x6B3005);
+    /*
+     * 以下地形色全部由 ROM 真值换算而来，不再凭眼调：
+     * 取 {@code LevelPalette}（ROM 0x5575，bc.asm:3438）的组色，经标准 2C02 表换算。
+     * {@code UiSelfTest} 的颜色断言引用的是这些常量本身，所以「改色」与「改测试」
+     * 是同一件事——这也是刻意让 Theme 成为唯一色源的原因。
+     */
+    /** 砖面：组 0 色 1 = $17。 */
+    public static final Color BRICK       = NesPalette.color(NesPalette.levelPalette(), 0, 1);
+    /** 砖亮面（受光边），比 $17 更亮一档。 */
+    public static final Color BRICK_LIGHT = new Color(NesPalette.rgb(0x24));
+    /** 砖灰浆暗线：组 0 色 2 = $06。 */
+    public static final Color BRICK_DARK  = NesPalette.color(NesPalette.levelPalette(), 0, 2);
 
-    public static final Color STEEL       = new Color(0x8C97A3);
-    public static final Color STEEL_LIGHT = new Color(0xE4EAF0);
-    public static final Color STEEL_DARK  = new Color(0x4A535E);
+    /** 钢：组 3 色 2 = $10。 */
+    public static final Color STEEL       = NesPalette.color(NesPalette.levelPalette(), 3, 2);
+    /** 钢高光：组 3 色 3 = $20。 */
+    public static final Color STEEL_LIGHT = NesPalette.color(NesPalette.levelPalette(), 3, 3);
+    /** 钢暗面：组 3 色 1 = $00。 */
+    public static final Color STEEL_DARK  = NesPalette.color(NesPalette.levelPalette(), 3, 1);
 
-    public static final Color WATER_A     = new Color(0x16326E);
-    public static final Color WATER_B     = new Color(0x2563EB);
+    /** 水深蓝：组 1 色 2 = $12（LevelPalette 静止态）。 */
+    public static final Color WATER_A     = NesPalette.color(NesPalette.levelPalette(), 1, 2);
+    /** 水亮波：组 1 色 1 = $3C，动画帧由 {@link NesPalette#waterPalette} 交替。 */
+    public static final Color WATER_B     = NesPalette.color(NesPalette.levelPalette(), 1, 1);
     /** 水面高光波纹。 */
-    public static final Color WATER_LIGHT = new Color(0x7FB0FF);
+    public static final Color WATER_LIGHT = new Color(NesPalette.rgb(0x3C));
 
-    public static final Color GRASS       = new Color(0x15803D);
-    public static final Color GRASS_LIGHT = new Color(0x22C55E);
-    public static final Color GRASS_DARK  = new Color(0x0B5127);
+    /** 草主色：组 2 色 1 = $29。 */
+    public static final Color GRASS       = NesPalette.color(NesPalette.levelPalette(), 2, 1);
+    /** 草亮叶。 */
+    public static final Color GRASS_LIGHT = new Color(NesPalette.rgb(0x2A));
+    /** 草暗叶：组 2 色 2 = $09。 */
+    public static final Color GRASS_DARK  = NesPalette.color(NesPalette.levelPalette(), 2, 2);
 
-    public static final Color ICE         = new Color(0xBAE6FD);
-    public static final Color ICE_DARK    = new Color(0x7CC7EC);
+    public static final Color ICE         = new Color(NesPalette.rgb(0x30));
+    public static final Color ICE_DARK    = NesPalette.color(NesPalette.levelPalette(), 3, 2);
 
     // ---------------------------------------------------------------- 基地（老鹰）
     public static final Color BASE_BODY   = new Color(0xC9A227);

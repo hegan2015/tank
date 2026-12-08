@@ -76,6 +76,13 @@ public final class Renderer {
 
     private final int s = Theme.SCALE;
 
+    /**
+     * ROM 真图块。拿不到 CHR 时 {@code isLoaded()} 为 false，各绘制函数据此
+     * 回退到下面的矢量手绘——**两条通路必须共存**：仓库里不携带 ROM，
+     * clone 下来没有 .nes 也得能跑（README 承诺纯 Java 可玩）。
+     */
+    private final RomArt romArt = new RomArt(RomAssets.chr());
+
     private final Font fontTitle = new Font(Font.MONOSPACED, Font.BOLD, Theme.FONT_TITLE);
     private final Font fontHead = new Font(Font.MONOSPACED, Font.BOLD, Theme.FONT_HEAD);
     private final Font fontBody = new Font(Font.MONOSPACED, Font.PLAIN, Theme.FONT_BODY);
@@ -115,6 +122,12 @@ public final class Renderer {
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        /*
+         * 点阵图必须最近邻放大。Java2D 默认的双线性会把 8×8 的 2bpp 图块糊成一圈
+         * 灰边，一眼就不像 FC；矢量形状不受此 hint 影响（走的是 STROKE_CONTROL）。
+         */
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
         drawBackdrop(g);
         drawTerrain(g, w);
@@ -154,12 +167,20 @@ public final class Renderer {
 
     private void drawTerrain(Graphics2D g, World w) {
         int cell = Tuning.CELL * s;
+        boolean rom = romArt.chr().isLoaded();
         for (int cy = 0; cy < Tuning.CELLS; cy++) {
             for (int cx = 0; cx < Tuning.CELLS; cx++) {
                 byte t = w.grid().at(cx, cy);
                 if (t == TileType.EMPTY || t == TileType.GRASS) continue;
                 int px = cx * cell;
                 int py = cy * cell;
+
+                // 有 CHR 时先 blit 真图块；成功即完成该格，失败（无 ROM）走矢量。
+                // 基地例外：HQ 图块在战斗调色板下中心是 $0F（黑），与金色造型不符，
+                // 属未定证据，保留矢量绘制。
+                if (rom && t != TileType.BASE && blitTerrain(g, t, px, py, cell, w.globalTime())) {
+                    continue;
+                }
 
                 switch (t) {
                     case TileType.BRICK -> drawBrickCell(g, px, py, cell);
@@ -171,6 +192,28 @@ public final class Renderer {
                 }
             }
         }
+    }
+
+    /**
+     * 用地形种类对应的 CHR 图块填一格；无 ROM 返回 false 让调用方回退。
+     *
+     * <p>水面特殊：**换调色板不换图块**（{@link NesPalette#waterPalette}），
+     * 这是 ROM 的 {@code Swap_Pal_Colors} 机制。它按 {@code Frame_Counter AND $3F}
+     * 在 0 与 {@code $20} 两处触发（bc.asm:721-736），换算成秒就是
+     * 每 32 帧（0.533s）换一帧，不是逐帧闪——照抄才不像水。
+     */
+    private boolean blitTerrain(Graphics2D g, byte type, int px, int py, int pw, double time) {
+        int[] out = new int[2];
+        if (!RomArt.terrainTile(type, out)) {
+            return false;   // BASE 等无单块对应
+        }
+        int[][] palette = NesPalette.levelPalette();
+        if (type == TileType.WATER) {
+            int parity = ((int) (time / Tuning.STEP / 32.0)) & 1;
+            palette = NesPalette.waterPalette(parity);
+        }
+        g.drawImage(romArt.tile(out[0], out[1], palette, false), px, py, pw, pw, null);
+        return true;
     }
 
     /**
@@ -313,11 +356,23 @@ public final class Renderer {
     /** 草地画在最上层，遮住钻进去的坦克（需求 C5）。 */
     private void drawGrass(Graphics2D g, World w) {
         int cell = Tuning.CELL * s;
+        boolean rom = romArt.chr().isLoaded();
         for (int cy = 0; cy < Tuning.CELLS; cy++) {
             for (int cx = 0; cx < Tuning.CELLS; cx++) {
                 if (w.grid().at(cx, cy) != TileType.GRASS) continue;
                 int px = cx * cell;
                 int py = cy * cell;
+
+                /*
+                 * 草用**背景**通路绘制（色号 0 画成不透明底色），这正好实现了需求
+                 * C5「坦克钻进草丛看不见」——不透明的草盖在实体之上即可。
+                 * 实测草块 64 像素里只有 4 个角是色号 0，其余全实心。
+                 */
+                if (rom) {
+                    g.drawImage(romArt.tile(RomArt.grassTile(), RomArt.grassPalette()),
+                            px, py, cell, cell, null);
+                    continue;
+                }
 
                 // 底色必须是 GRASS：自测在格心采样，纹理不能盖住格心
                 g.setColor(Theme.GRASS);
