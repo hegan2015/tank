@@ -851,8 +851,19 @@ public final class UiSelfTest {
                               (int) (c1.y * sc + Tuning.TANK_SIZE * sc * 0.5));
         Color body2 = at(imgD, (int) (c2.x * sc + Tuning.TANK_SIZE * sc * 0.5),
                               (int) (c2.y * sc + Tuning.TANK_SIZE * sc * 0.5));
-        a.isTrue("玩家1 是原配色 (实际 " + hex(body1) + ")", near(body1, Theme.PLAYER_BODY, 60));
-        a.isTrue("玩家2 用第二种配色 (实际 " + hex(body2) + ")", near(body2, Theme.PLAYER2_BODY, 60));
+        /*
+         * 两条渲染通路都要认：无 ROM 时车体取 Theme 的手绘配色，有 ROM 时
+         * 颜色来自 NES 精灵调色板——玩家1 用组 0、玩家2 用组 1（见
+         * RomArt.tankPaletteGroup），两组 c2 实测为 NES $27(#F58A16 橙) 与
+         * NES $1B(#009C30 绿)。这里真正要锁的语义是**两台不同色且各自符合
+         * 其通路**，不是钉死某个 rgb，否则接上 CHR 图块就成了假失败。
+         */
+        Color rom1 = new Color(NesPalette.rgb(NesPalette.spritePalette()[0][2]));
+        Color rom2 = new Color(NesPalette.rgb(NesPalette.spritePalette()[1][2]));
+        a.isTrue("玩家1 是原配色 (实际 " + hex(body1) + ")",
+                nearAny(body1, 60, Theme.PLAYER_BODY, rom1));
+        a.isTrue("玩家2 用第二种配色 (实际 " + hex(body2) + ")",
+                nearAny(body2, 60, Theme.PLAYER2_BODY, rom2));
         a.isTrue("两人配色确实不同", !near(body1, body2, 30));
 
         // --- 场景 5：面板改速度 → 已在场坦克立即换速 ---

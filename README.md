@@ -16,17 +16,27 @@ cd tank
 ./run.sh --test     # 只跑无头自测（不开窗口），退出码可直接给 CI
 ./run.sh --build    # 只编译
 ./run.sh --mute     # 启动时静音
+./run.sh --rom P    # 用 NES ROM（P 为 .nes 路径）的真图块与原版调色板渲染
 ./run.sh --help
 ```
 
 依赖：JDK 17 或更高（`javac` 在 PATH 中）。
 
+**ROM 是可选的**：不提供 `.nes` 时全部走程序化绘制，游戏照常可玩（仓库不携带
+ROM，它是 Namco 版权资产）。定位顺序为 `-Dtank.rom` / 环境变量 `TANK_ROM` /
+`--rom` / `<项目>/rom|assets/*.nes`，见 `src/ui/RomAssets.java`。
+
 ---
 
 ## 玩法
 
-守住底部中央的老鹰，消灭每关 **20 辆**敌人。三条命用完或老鹰被毁即 GAME OVER。
-10 关全部通关进入 ALL CLEAR。
+守住底部中央的老鹰，消灭每关 **20 辆**敌人。命数用完或老鹰被毁即 GAME OVER。
+**35 关**全部通关进入 ALL CLEAR。
+
+> 关卡数取自 `Tuning.STAGE_COUNT = 35`（原版《Battle City》即 35 关，
+> 早期文档写「10 关」是复刻初版的规模，早已不符实）。
+> 开局命数当前为 `Settings.DEFAULT_LIVES = 5`（可用 `--lives N` 改，1~9）；
+> 原版是 3（bc.asm:674-676 `LDA #3 / STA Player1_Lives`），此项记为已知偏差。
 
 ### 键位
 
@@ -139,8 +149,8 @@ ui  ──▶ audio
 
 | 套件 | 项数 | 覆盖 |
 | --- | --- | --- |
-| `model.SelfTest` | 365 | 网格换算、通行矩阵、吸附、砖墙缺口、钢墙星级、子弹对撞、装甲 4 血、道具、计分、状态机、十关地图合法性 |
-| `ui.UiSelfTest` | 294 | 渲染像素（地形配色、草地遮挡层级）、HUD 版面与 1:1 绘制、HUD 行距不重叠 / 像素级无粘连、输入方向栈、固定步长、设置面板暂停时序、音效波形与淡入淡出、混音（多声部叠加不交错、关卡切换 jingle 抢断） |
+| `model.SelfTest` | 543 | 网格换算、通行矩阵、吸附、砖墙缺口、钢墙星级、子弹对撞、装甲 4 血、道具、计分、状态机、关卡地图合法性 |
+| `ui.UiSelfTest` | 301 | 渲染像素（地形配色、草地遮挡层级）、HUD 版面与 1:1 绘制、HUD 行距不重叠 / 像素级无粘连、输入方向栈、固定步长、设置面板暂停时序、音效波形与淡入淡出、混音（多声部叠加不交错、关卡切换 jingle 抢断） |
 
 设置面板的时序测试值得单独说明：`JDialog` 在 `java.awt.headless=true` 下构造即抛
 `HeadlessException`，所以 `GamePanel` 把「弹窗」抽成了可替换的 `DialogOpener`。

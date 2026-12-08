@@ -88,6 +88,20 @@ public final class Tank {
     // ---------------------------------------------------------- 冰面滑行
     public double slideDx, slideDy;
 
+    /**
+     * 履带相位（0 或 4），对应原版 {@code Track_Pos}（bc.asm:160-163）。
+     *
+     * <p>为什么放在模型层而不是渲染层自己数时间：原版只在**真的移动**时才翻转
+     * （{@code TrackHandle_CheckObj}，bc.asm:4895-4897），撞墙卡住时履带静止——
+     * 这条规则渲染层无法自行推断，必须由移动逻辑告知。它同时是图块号的一部分：
+     * {@code Spr_TileIndex = (Tank_Type AND $F0) + Track_Pos}（bc.asm:5474-5477），
+     * 每辆坦克占 4 块 16×16，两帧即 +0 / +4。
+     */
+    public int trackPos;
+
+    /** {@link #trackPos} 的亚像素累加器，见 {@code Collision.advanceTrack}。 */
+    double trackAccum;
+
     private Tank(boolean isPlayer, EnemyType type, double x, double y, Dir dir) {
         this.isPlayer = isPlayer;
         this.type = type;

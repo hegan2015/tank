@@ -42,6 +42,11 @@ probe/ref/*.png
 # 且 bc.asm 本身不入库，这些脚本 clone 后也跑不起来，故仅留本地。
 probe/rom/
 
+# 用户自备的 ROM：RomAssets 会自动发现 rom/*.nes，但它是 Namco 版权资产，
+# 不随仓库分发。少了这两条，把 ROM 拷进 rom/ 验证自动发现就会顺手提交上去。
+rom/
+assets/*.nes
+
 # 系统与编辑器
 .DS_Store
 .idea/

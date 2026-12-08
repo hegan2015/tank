@@ -105,12 +105,21 @@ public final class SoundPlayer {
      * </ol>
      */
     private static SoundSynth.Clip clipFor(GameEvent e) {
+        /*
+         * 两个开关是「强制指定音源」的 A/B 调试入口，不参与默认优先级；默认路径
+         * 只认 ROM 原版驱动——SoundRom 逐字节照抄 ROM 的 28 条音效流并跑寄存器级
+         * 2A03（取证见 probe/SOUND_ROM_FINDINGS.md），是复刻里最接近原版的音源。
+         * 外部 mp3 因此被降为 fallback：它只可能在 ROM 也给不出样本时才用得上。
+         * 末行的兜底不是冗余——ROM 若缺某事件映射，原先 clips.put 直接跳过，
+         * 该事件就彻底静音；改成退回合成音，缺映射不再表现为"没声音"。
+         */
+        if (synthPreferred()) return SoundSynth.forEvent(e);
         if (sampledPreferred()) {
             byte[] sampled = AudioLoader.loadSfx(e);
             if (sampled.length > 0) return new SoundSynth.Clip(sampled, AudioLoader.SAMPLE_RATE);
         }
-        if (synthPreferred()) return SoundSynth.forEvent(e);
-        return SoundRom.forEvent(e);
+        SoundSynth.Clip rom = SoundRom.forEvent(e);
+        return rom != null ? rom : SoundSynth.forEvent(e);
     }
 
     /** 是否启用旧的采样音效路径（默认否，仅用于 A/B 试听对比）。 */

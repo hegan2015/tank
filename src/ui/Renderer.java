@@ -390,16 +390,66 @@ public final class Renderer {
     // ================================================================ 实体
 
     private void drawTanks(Graphics2D g, World w) {
+        int frame = currentFrame(w);
         for (Tank t : w.tanks()) {
             if (!t.alive) continue;
-            drawTank(g, t, w.globalTime());
+            drawTank(g, t, w.globalTime(), frame);
         }
     }
 
-    private void drawTank(Graphics2D g, Tank t, double time) {
+    /**
+     * 世界时间 → NES 帧号。原版所有动画节拍都挂在 {@code Frame_Counter}
+     * （NMI 60Hz）上，这里用 {@code globalTime / Tuning.STEP} 换算，
+     * 保证 UI 层与 model 层的 SelfTest 断言同一套节拍。
+     */
+    private static int currentFrame(World w) {
+        return (int) Math.floor(w.globalTime() / Tuning.STEP);
+    }
+
+    /**
+     * 无敌护盾：原版是两帧交替的**力场精灵**（bc.asm:6010-6016），
+     * 基址 $29、每 2 帧换一档（{@code AND #2} 再 ASL → +0/+4）。
+     * 无 ROM 时退化为描边方框。
+     */
+    private void drawForceField(Graphics2D g, int x, int y, int size, int frameCounter) {
+        if (romArt.chr().isLoaded()) {
+            int tile = 0x29 + ((frameCounter >> 1) & 1) * 4;
+            g.drawImage(romArt.sprite16(tile, 2, NesPalette.spritePalette()),
+                    x, y, size, size, null);
+            return;
+        }
+        if ((frameCounter >> 2) % 2 == 0) return;   // 无 ROM：保留闪烁感
+        g.setColor(new Color(0x8AE9FF));
+        g.setStroke(new BasicStroke(Math.max(2f, s * 0.8f)));
+        g.drawRect(x - 1, y - 1, size + 2, size + 2);
+    }
+
+    private void drawTank(Graphics2D g, Tank t, double time, int frameCounter) {
         int size = Tuning.TANK_SIZE * s;
         int x = (int) Math.round(t.x * s);
         int y = (int) Math.round(t.y * s);
+
+        /*
+         * 有 ROM 就 blit 真图块。三条与原版同构的细节，缺一就不像：
+         * ① 子调色板按 OperatingTank 取（玩家组 0/1、道具兵组 2↔3 交替、
+         *    敌人查 TankType_Pal，bc.asm:5436-5470）——原版四种敌人里
+         *    $80/$C0 与 $A0/$E0 的图形确实高度相似（实测汉明距离 15/256），
+         *    区分它们的正是调色板，不是图形；
+         * ② 图块号含 Track_Pos，履带两帧交替（bc.asm:5474-5477）；
+         * ③ 无敌是**力场精灵**$29/$2D 每 2 帧换（bc.asm:6010-6016），
+         *    不是自造的半透明圆环。
+         */
+        if (romArt.chr().isLoaded()) {
+            int base = RomArt.tankTileBase(t.type, t.isPlayer);
+            int pal = RomArt.tankPaletteGroup(t.isPlayer, t.playerIndex,
+                    t.type == null ? 0 : t.type.ordinal(), t.powerUpCarrier, frameCounter);
+            g.drawImage(romArt.tankSprite(base, t.dir.ordinal(), t.trackPos, pal),
+                    x, y, size, size, null);
+            if (t.isInvulnerable()) {
+                drawForceField(g, x, y, size, frameCounter);
+            }
+            return;
+        }
 
         Color body;
         Color dark;
@@ -507,6 +557,7 @@ public final class Renderer {
 
     private void drawBullets(Graphics2D g, World w) {
         int bs = BULLET_DRAW_UNITS * s;
+        boolean rom = romArt.chr().isLoaded();
         for (Bullet b : w.bullets()) {
             if (!b.alive) continue;
             Color core = b.fromPlayer ? Theme.BULLET_PLAYER : Theme.BULLET_ENEMY;
@@ -515,6 +566,19 @@ public final class Renderer {
             int cx = (int) Math.round((b.x + half) * s);
             int cy = (int) Math.round((b.y + half) * s);
             boolean horiz = b.dir == Dir.LEFT || b.dir == Dir.RIGHT;
+
+            if (rom) {
+                /*
+                 * ROM 的子弹是 **8×16**（bc.asm:4396-4405 的 Indexed_SaveSpr 只调一次
+                 * SaveSprTo_SprBuffer，注释 "Resets one 8x16 sprite"），弹头画在
+                 * 这一列的**正中**（实测 $B1/$B3/$B5/$B7 的非零像素都在 row 6-9）。
+                 * 故以碰撞盒中心对齐精灵中心：水平方向仍是 8 宽，这是原版的样子。
+                 * 恒用精灵组 2 —— asm 里写死 STA TSA_Pal,#2（5709-5710）。
+                 */
+                g.drawImage(romArt.bulletSprite(b.dir.ordinal()),
+                        cx - 4 * s, cy - 8 * s, 8 * s, 16 * s, null);
+                continue;
+            }
 
             // 沿飞行方向拉长，横向 2:1，纵向 1:2 —— 静止也能看出弹道朝向
             int len = horiz ? bs * 2 : bs;
@@ -537,12 +601,27 @@ public final class Renderer {
 
     private void drawPowerUps(Graphics2D g, World w) {
         int size = Tuning.TANK_SIZE * s;
+        boolean rom = romArt.chr().isLoaded();
         for (PowerUp p : w.powerUps()) {
             if (!p.alive) continue;
             if (p.life < Tuning.POWERUP_LIFETIME * 0.25 && !p.blinkOn(w.globalTime())) continue;
 
             int x = (int) Math.round(p.x * s);
             int y = (int) Math.round(p.y * s);
+
+            if (rom) {
+                /*
+                 * ROM 里道具本身就是「带方框的 16×16 卡片」，实测 $81/$85/$89/$8D/
+                 * $91/$95 六张外圈都是完整边框，所以不需要再叠一层自绘底卡。
+                 * 原版还按 Frame_Counter AND #8 每 8 帧闪一次（bc.asm:5965-5967），
+                 * 闪烁照抄，不另加发光。恒精灵组 2（bc.asm:5976）。
+                 */
+                if ((currentFrame(w) & 8) != 0) {
+                    g.drawImage(romArt.bonusSprite(RomArt.bonusNumber(p.type)),
+                            x, y, size, size, null);
+                }
+                continue;
+            }
 
             // 卡片底 + 发光边
             g.setColor(new Color(0, 0, 0, 120));
@@ -600,6 +679,7 @@ public final class Renderer {
     }
 
     private void drawEffects(Graphics2D g, World w) {
+        boolean rom = romArt.chr().isLoaded();
         for (Effect e : w.effects()) {
             if (!e.alive()) continue;
             double a = e.alpha();
@@ -608,8 +688,26 @@ public final class Renderer {
             int x = (int) Math.round(e.x * s);
             int y = (int) Math.round(e.y * s);
 
+            if (rom && (e.kind == Effect.Kind.EXPLOSION || e.kind == Effect.Kind.HQ_EXPLOSION)) {
+                /*
+                 * 原版爆炸是**中心坐标不变、只换图块**（bc.asm:5249-5263），
+                 * 故这里以中心换算左上角：16×16 精灵的左上 = 中心 − 8。
+                 * 帧数：普通爆炸 3 帧（$F1/$F5/$F9），基地 5 帧
+                 * （后两帧 32×32，bc.asm:6163-6189 摆四颗 16×16）。
+                 */
+                if (e.kind == Effect.Kind.EXPLOSION) {
+                    int frames = 3;
+                    int f = Math.min(frames - 1, (int) ((1 - a) * frames));
+                    g.drawImage(romArt.explosionSprite(f),
+                            x - 8 * s, y - 8 * s, 16 * s, 16 * s, null);
+                } else {
+                    drawHqExplosion(g, x, y, a);
+                }
+                continue;
+            }
+
             switch (e.kind) {
-                case EXPLOSION -> {
+                case EXPLOSION, HQ_EXPLOSION -> {
                     // 三层：外焰 → 内焰 → 白心，比单个圆更有爆发感
                     int outer = (int) ((1 - a) * Tuning.TILE * s * 1.2);
                     paintCircle(g, x, y, Math.max(4, outer), c, a);
@@ -637,6 +735,31 @@ public final class Renderer {
         }
     }
 
+    /**
+     * 基地被毁的五帧：前 3 帧 16×16 原地，后 2 帧 32×32。
+     *
+     * <p>32×32 在原版由 {@code Draw_BigExplode}（bc.asm:6163-6189）分四颗
+     * 16×16 拼成，坐标是 HQ 中心的 ±8 像素（$70/$80 × $D0/$E0），基址
+     * $D1/$D5/$D9/$DD；第 5 帧再整体 +$10（{@code HQExplode_SprBase}，
+     * bc.asm:6142/6153）。这里照抄四颗的摆法。
+     */
+    private void drawHqExplosion(Graphics2D g, int cx, int cy, double alpha) {
+        int f = Math.min(4, (int) ((1 - alpha) * 5));
+        if (f < 3) {
+            g.drawImage(romArt.explosionSprite(f),
+                    cx - 8 * s, cy - 8 * s, 16 * s, 16 * s, null);
+            return;
+        }
+        int base = 0xD1 + (f == 4 ? 0x10 : 0);
+        int[][] pal = NesPalette.spritePalette();
+        // 四颗的相对位置：左上、右上、左下、右下（bc.asm:6166-6185）
+        int[][] offs = {{-8, -8}, {8, -8}, {-8, 8}, {8, 8}};
+        for (int k = 0; k < 4; k++) {
+            g.drawImage(romArt.sprite16(base + k * 4, 3, pal),
+                    cx + offs[k][0] * s, cy + offs[k][1] * s, 16 * s, 16 * s, null);
+        }
+    }
+
     private void paintCircle(Graphics2D g, int x, int y, int r, Color c, double a) {
         g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), clampAlpha(a)));
         g.fillOval(x - r, y - r, r * 2, r * 2);
@@ -650,11 +773,27 @@ public final class Renderer {
     private void drawSpawnBlink(Graphics2D g, World w) {
         EnemySpawner sp = w.spawner();
         if (sp == null || sp.activeSpot() == null) return;
-        if (((int) (w.globalTime() * 8)) % 2 == 0) return;
 
         int size = Tuning.SPAWN_TILES * Tuning.TILE * s;
         int x = (int) (sp.activeSpot().x() * s);
         int y = (int) (sp.activeSpot().y() * s);
+
+        if (romArt.chr().isLoaded()) {
+            /*
+             * 原版出场是**四档星芒缩放**（$A1/$A5/$A9/$AD，实测非零像素
+             * 21→33→45→61 递增），且 8 帧一轮往复
+             * （bc.asm:1081「Outputs 8 different respawn animation frames」，
+             * 由 {@code LDA #3 / SEC / SBC Counter} 再 {@code ASL ASL} 得
+             * 0/4/8/12 的偏移，bc.asm:1096-1119）。所以不是"闪一下就没了"，
+             * 而是先胀后缩的连续闪烁 —— 照抄才像原版。
+             */
+            int c = currentFrame(w) % 8;
+            int step = c < 4 ? c : 7 - c;
+            g.drawImage(romArt.respawnSprite(step), x, y, size, size, null);
+            return;
+        }
+
+        if (((int) (w.globalTime() * 8)) % 2 == 0) return;
 
         g.setColor(new Color(Theme.HUD_ACCENT.getRed(), Theme.HUD_ACCENT.getGreen(),
                 Theme.HUD_ACCENT.getBlue(), 60));

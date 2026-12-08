@@ -160,10 +160,72 @@ public final class RomArt {
     static final int FRAME_STEP = 4;
     /** 子弹基址 $B1，方向索引 A*2（bc.asm:5711 + Indexed_SaveSpr 的 ASL A）。 */
     static final int BULLET_BASE = 0xB1;
-    /** 道具图块基址 $80，每道具 4 块（bc.asm:1096 附近 ADC #$81）。 */
-    static final int BONUS_BASE = 0x80;
-    /** 复活/出场闪烁 $A1，3 档（bc.asm:1096）。 */
+    /**
+     * 掉落道具首块 $81（{@code bc.asm:5978} 注释写"First bonus tile index equals $80"，
+     * 但指令是 {@code ADC #$81}，以指令为准）。每个道具 4 块。
+     */
+    static final int BONUS_BASE = 0x81;
+    /** 复活/出场闪烁 $A1，4 档 × 步进 4（bc.asm:1104-1119）。 */
     static final int RESPAWN_BASE = 0xA1;
+    /**
+     * 爆炸/跳弹首帧 $F1，帧步进 4（bc.asm:5288、5297 的 {@code ADC #$F1} 与
+     * {@code FirstExplode_Pic}/$F5/$F9，bc.asm:6106-6116）。32×32 大爆炸另用 $D1/$D5/$D9/$DD。
+     */
+    static final int EXPLOSION_BASE = 0xF1;
+
+    /**
+     * 8×16 精灵图块索引 → CHR 8×8 块号。
+     *
+     * <p><b>bit0 选 pattern table</b>，这是 PPU 8×16 精灵模式的硬件行为
+     * （PPU_CTRL bit3 选精灵表；本 ROM 用"奇偶交替"把两张表拼成一条 8×16 序列）。
+     * 证据链：坦克基址 $80/$A0/$C0/$E0 与玩家 $00 <b>全为偶数</b>
+     * （{@code EnemyType_ROMArray}，bc.asm:6477），而子弹 $B1…、道具 $81…、
+     * 复活 $A1…、爆炸 $F1… <b>全为奇数</b>（bc.asm:5711、5983、1119、6106）。
+     *
+     * <p>这条换算同时**消掉了此前记为待办的区间冲突**：旧笔记问「道具 $9D、
+     * 复活 $A1 落在敌人坦克 $80-$BF 内部，图不是打架了？」——不打架，
+     * 因为偶索引走 PT0、奇索引走 PT1，两组数据在 CHR 里根本不是同一段。
+     *
+     * @param sprTile PPU 8×16 精灵索引（{@code Spr_TileIndex}）
+     * @param half    0 = 上半块，1 = 下半块
+     */
+    static int chrTile(int sprTile, int half) {
+        int t = Math.max(0, sprTile);
+        return ((t & 1) == 0) ? t + half
+                : ChrSheet.BG_TILE_BASE + t - 1 + half;
+    }
+
+    /**
+     * 道具类型 → ROM 道具编号。
+     *
+     * <p>编号含义取自 {@code Bonus_JumpTable}（bc.asm:7210-7216）：
+     * 0=Helmet、1=Watch、2=Shovel、3=Star、4=Grenade、5=Life。
+     * 出奖序列另见 {@code BonusNumber_ROM_Array}（bc.asm:7046）= 0,1,2,3,4,5,4,3，
+     * 即 4/3 出现频率被刻意调高（asm 注释："6 and 7 were planned but later
+     * replaced with 4 and 3, so these upgrades appear more frequently"）。
+     */
+    public static int bonusNumber(model.PowerUpType type) {
+        if (type == null) return 0;
+        switch (type) {
+            case HELMET: return 0;
+            case CLOCK: return 1;
+            case SHOVEL: return 2;
+            case STAR: return 3;
+            case GRENADE: return 4;
+            case TANK: return 5;      // 原版第 5 号是 Life，图标即一辆坦克
+            default: return 0;
+        }
+    }
+
+    /** 道具图块：编号 ×4（bc.asm:5978-5983 的 ASL ASL 后 ADC #$81）。 */
+    public static int bonusTile(int bonusNumber) {
+        return BONUS_BASE + (bonusNumber & 7) * 4;
+    }
+
+    /** 爆炸第 frame 帧（原版小爆炸 $F1/$F5/$F9 共 3 帧）。 */
+    public static int explosionTile(int frame) {
+        return EXPLOSION_BASE + Math.max(0, Math.min(2, frame)) * 4;
+    }
 
     private final ChrSheet chr;
     private final Map<Long, BufferedImage> cache = new HashMap<>();
@@ -210,6 +272,114 @@ public final class RomArt {
             cache.put(key, img);
         }
         return img;
+    }
+
+    /**
+     * 取一个 **16×16 精灵**（4 个 8×8 块）的彩色点阵，NES 原生分辨率。
+     *
+     * <p>四块在 CHR 里的排布取自 {@code Draw_WholeSpr}（bc.asm:4425-4443）：
+     * 先画左列（索引 i 的 8×16），再 {@code INC} 两次画右列——注释明说
+     * "In Pattern Table sprite tiles stored in Raw Interleaved format: 13 24 …
+     * so increase index by 2"。故视觉位置为
+     * <pre>上左=chrTile(i,0)  上右=chrTile(i+2,0)
+     * 下左=chrTile(i,1)  下右=chrTile(i+2,1)</pre>
+     * 其中 {@link #chrTile} 负责 8×16 的奇偶选表。
+     */
+    public BufferedImage sprite16(int sprTile, int subPalette, int[][] palette) {
+        int slot = paletteSlot(palette);
+        long key = SPRITE_KEY_SEED | ((long) (sprTile & 0xFF) << 11)
+                | (slot << 8) | ((long) (subPalette & 3) << 6);
+        BufferedImage img = cache.get(key);
+        if (img != null) {
+            return img;
+        }
+        img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        for (int half = 0; half < 2; half++) {
+            for (int col = 0; col < 2; col++) {
+                chr.drawSpriteTile(img, chrTile(sprTile + col * 2, half),
+                        col * ChrSheet.TILE_SIZE, half * ChrSheet.TILE_SIZE,
+                        subPalette, palette);
+            }
+        }
+        cache.put(key, img);
+        return img;
+    }
+
+    /**
+     * 8×8、8×16、16×16 三类缓存共用一张 Map，靠高位种子区分，
+     * 否则「tile 索引 8、槽 0、组 0」会与「sprTile 0、组 0」撞键拿到错图。
+     */
+    private static final long SPRITE_KEY_SEED = 1L << 62;
+    private static final long SPRITE8_KEY_SEED = 1L << 61;
+
+    /**
+     * 取一个 **8×16 精灵**（一列两个 8×8 块）。
+     *
+     * <p>对应 {@code Indexed_SaveSpr}（bc.asm:4396-4406）：它只做一次
+     * {@code SaveSprTo_SprBuffer}，注释写明 "Resets one 8x16 sprite"，
+     * 与 {@code Draw_WholeSpr} 的 16×16（两列）是不同函数——子弹走的是前者
+     * （bc.asm:5714），所以子弹是 8 宽而不是 16 宽。
+     */
+    public BufferedImage sprite8x16(int sprTile, int subPalette, int[][] palette) {
+        int slot = paletteSlot(palette);
+        long key = SPRITE8_KEY_SEED | ((long) (sprTile & 0xFF) << 11)
+                | (slot << 8) | ((long) (subPalette & 3) << 6);
+        BufferedImage img = cache.get(key);
+        if (img != null) {
+            return img;
+        }
+        img = new BufferedImage(ChrSheet.TILE_SIZE, ChrSheet.TILE_SIZE * 2,
+                BufferedImage.TYPE_INT_ARGB);
+        for (int half = 0; half < 2; half++) {
+            chr.drawSpriteTile(img, chrTile(sprTile, half),
+                    0, half * ChrSheet.TILE_SIZE, subPalette, palette);
+        }
+        cache.put(key, img);
+        return img;
+    }
+
+    /** 坦克一个姿态的 16×16 精灵（含奇偶选表与四块排布）。 */
+    public BufferedImage tankSprite(int base, int dirOrdinal, int trackPos, int subPalette) {
+        return sprite16(tankTile(base, dirOrdinal, trackPos), subPalette, SPRITE_PAL);
+    }
+
+    /**
+     * 子弹：**8×16**（不是 16×16）。
+     *
+     * <p>基址 $B1 + 方向×2（bc.asm:5707-5713 的 {@code LDA #2 / STA TSA_Pal /
+     * LDA #$B1 / STA Spr_TileIndex / PLA / JSR Indexed_SaveSpr}），其中
+     * {@code Indexed_SaveSpr} 内部 {@code ASL A} 即方向×2（bc.asm:4397）。
+     * 关键：这条通路只调一次 {@code SaveSprTo_SprBuffer}（bc.asm:4405），
+     * 注释写明 "Resets one 8x16 sprite"——所以子弹只有**一列**宽 8 像素。
+     * 若误按 16×16 画，右列会取到 $B1+2（即左方向那颗弹头），渲染出双头弹。
+     */
+    public BufferedImage bulletSprite(int dirOrdinal) {
+        return sprite8x16(bulletTile(dirOrdinal), 2, SPRITE_PAL);
+    }
+
+    /**
+     * 无敌力场（16×16）：基址 $29，每 2 帧在 $29/$2D 间换，恒用精灵组 2。
+     *
+     * <p>{@code AND #2 / ASL A / ADC #$29}（bc.asm:6014-6018）算出 0 或 4 的
+     * 偏移，所以是**两帧一副**的抖动，而不是四帧循环。
+     */
+    public BufferedImage shieldSprite(int frameCounter) {
+        return sprite16(0x29 + ((frameCounter >> 1) & 1) * 4, 2, SPRITE_PAL);
+    }
+
+    /** 道具卡片。 */
+    public BufferedImage bonusSprite(int bonusNumber) {
+        return sprite16(bonusTile(bonusNumber), 2, SPRITE_PAL);
+    }
+
+    /** 出场星芒闪烁，4 帧。 */
+    public BufferedImage respawnSprite(int frame) {
+        return sprite16(RESPAWN_BASE + Math.max(0, Math.min(3, frame)) * 4, 3, SPRITE_PAL);
+    }
+
+    /** 爆炸，3 帧（$F1/$F5/$F9）。 */
+    public BufferedImage explosionSprite(int frame) {
+        return sprite16(explosionTile(frame), 3, SPRITE_PAL);
     }
 
     /**
@@ -274,9 +444,16 @@ public final class RomArt {
      */
     static final int[] ROM_DIR = {0, 3, 2, 1};
 
-    /** 方向与履带帧合成最终图块号（帧来自 Track_Pos，只有 0/4 两态）。 */
-    public static int tankTile(int base, int dirOrdinal, int frame) {
-        return base + ROM_DIR[dirOrdinal & 3] * DIR_STEP + (frame & 1) * FRAME_STEP;
+    /**
+     * 方向与履带相位合成图块号。
+     *
+     * <p>参数 {@code trackPos} 就是原版 {@code Track_Pos} 的 <b>0 或 4</b>
+     * （bc.asm:161-163），asm 里也是直接 {@code ADC Track_Pos}（bc.asm:5476-5477），
+     * 所以这里按位取 {@code & 4} 而不是 {@code & 1} —— 早先写 {@code frame & 1}
+     * 会让 0 与 4 都算出 0，履带动画恒为静止帧。
+     */
+    public static int tankTile(int base, int dirOrdinal, int trackPos) {
+        return base + ROM_DIR[dirOrdinal & 3] * DIR_STEP + (trackPos & FRAME_STEP);
     }
 
     /** 子弹：$B1 + 方向×2（bc.asm:5707-5713，Indexed_SaveSpr 的 ASL A），恒用精灵组 2。 */

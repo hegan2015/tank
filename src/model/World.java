@@ -436,7 +436,8 @@ public final class World {
             state = GameState.ALL_CLEAR;
             stateTimer = 0;
             // 全通关也要落盘最高分：此前只有 gameOver 提交，
-            // 打通 10 关的成绩反而不入榜——这是确认的缺陷。
+            // 打通全部 STAGE_COUNT 关的成绩反而不入榜——这是确认的缺陷。
+            // 不写死关数（曾因 10→35 的扩容让这句说明变成假话）。
             commitRecord();
             return;
         }
@@ -730,9 +731,9 @@ public final class World {
                     case POWER -> 0xFF9E3D;
                     case ARMOR -> 0xB47CFF;
                 };
-        for (int i = 0; i < 6; i++) {
-            effects.add(Effect.explosion(t.centerX(), t.centerY(), rng, rgb));
-        }
+        // 一次爆炸 = 原地一颗三帧精灵（见 Effect.explosion 的取证注释），
+        // 不是 6 颗散开的粒子。参数用中心，与原版 Tank_X/Y 即中心的约定一致。
+        effects.add(Effect.explosion(t.centerX(), t.centerY(), rgb));
 
         if (t.isPlayer) {
             // 只发 PLAYER_DIED（ROM bc.asm:6789 → 槽 7 PlayerExplode）。
@@ -786,9 +787,7 @@ public final class World {
             }
         }
         Rect r = Grid.baseRect();
-        for (int i = 0; i < 10; i++) {
-            effects.add(Effect.explosion(r.centerX(), r.centerY(), rng, 0xFF6B3D));
-        }
+        effects.add(Effect.hqExplosion(r.centerX(), r.centerY(), 0xFF6B3D));
         gameOver();
     }
 

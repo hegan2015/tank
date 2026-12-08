@@ -116,6 +116,7 @@ public final class Collision {
             t.x = nx;
             t.y = ny;
             t.stuckCount = 0;
+            advanceTrack(t, dist);
             return true;
         }
 
@@ -126,11 +127,29 @@ public final class Collision {
                 t.x = px;
                 t.y = py;
                 t.stuckCount = 0;
+                advanceTrack(t, step);
                 return true;
             }
         }
         t.stuckCount++;
         return false;
+    }
+
+    /**
+     * 按实际位移推进履带相位（原版 {@code Track_Pos}）。
+     *
+     * <p>原版每调用一次移动就 {@code EOR #4}（bc.asm:4895-4897），而它每次恰好走
+     * 1 像素：普通坦隔帧走（bc.asm:4728-4736）→ 翻转周期 4 帧＝15Hz；快速坦每帧走
+     * → 30Hz。所以「每前进 1px 翻转一次」是与两者都等价的连续化写法，不需要
+     * 为两种兵种分别配频率。卡住时不调用，履带自然静止 —— 这正是
+     * bc.asm:161 那句 "if it changes, the tank is moving" 的语义。
+     */
+    private static void advanceTrack(Tank t, double movedPx) {
+        t.trackAccum += movedPx;
+        while (t.trackAccum >= 1.0) {
+            t.trackAccum -= 1.0;
+            t.trackPos ^= 4;
+        }
     }
 
     /**
