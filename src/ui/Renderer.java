@@ -176,8 +176,8 @@ public final class Renderer {
                 int py = cy * cell;
 
                 // 有 CHR 时先 blit 真图块；成功即完成该格，失败（无 ROM）走矢量。
-                // 基地例外：HQ 图块在战斗调色板下中心是 $0F（黑），与金色造型不符，
-                // 属未定证据，保留矢量绘制。
+                // 基地例外：它占 2×2 个大格（BASE_TILES），必须整体画一次，
+                // 逐 cell blit 会把同一只鹰切成 4 份重复画（见 drawEagle）。
                 if (rom && t != TileType.BASE && blitTerrain(g, t, px, py, cell, w.globalTime())) {
                     continue;
                 }
@@ -191,6 +191,17 @@ public final class Renderer {
                     default -> { }
                 }
             }
+        }
+
+        /*
+         * 基地被打爆后 grid 里的 BASE 已被清成 EMPTY（见 World.destroyBase），
+         * 上面的循环自然画不出任何东西。原版此时由 Draw_Destroyed_HQ 把废墟 TSA
+         * 直接写进 nametable（bc.asm:6677 调用、2185-2201 实现，坐标 X=$E/Y=$1A-$1B），
+         * 所以这里同样要**脱离地形表**单独补一次废墟 blit。
+         */
+        if (rom && w.baseDestroyed()) {
+            drawEagleRom(g, Grid.BASE_TX * Tuning.TILE * s, Grid.BASE_TY * Tuning.TILE * s,
+                    Tuning.BASE_TILES * Tuning.TILE * s, true);
         }
     }
 
@@ -311,6 +322,15 @@ public final class Renderer {
         int by = Grid.BASE_TY * Tuning.TILE * s;
         int bw = Tuning.BASE_TILES * Tuning.TILE * s;
 
+        // 有 CHR：直接 blit 原版鹰徽。图块号取自 bc.asm:3146-3147
+        // （Naked_HQ_TSA_FirstLine=$C8,$CA / SecndLine=$C9,$CB），子调色板取 0，
+        // 依据是同文件 2113-2114 写 nametable 后的 {@code AND #%111111}
+        // 与注释 "HQ uses zero palette"。
+        if (romArt.chr().isLoaded()) {
+            drawEagleRom(g, bx, by, bw, false);
+            return;
+        }
+
         // 深色底托铺满整个逻辑区域，保证基地在任何背景上都可辨认；
         // 老鹰本身只占中间约八成，四周留白，避免整格被糊死显得笨重。
         g.setColor(Theme.BASE_DARK);
@@ -351,6 +371,42 @@ public final class Renderer {
         g.fillPolygon(
                 new int[]{ix + iw / 2, ix + iw * 5 / 8, ix + iw / 2},
                 new int[]{iy + iw / 5, iy + iw / 4, iy + iw / 3}, 3);
+    }
+
+    /**
+     * 用 CHR 真图块画基地：完好是鹰徽，被毁是废墟。
+     *
+     * <p>原版这两态都是**背景层** nametable 图块，不是精灵：
+     * <ul>
+     *   <li>完好 {@code Naked_HQ_TSA}：{@code $C8,$CA / $C9,$CB}（bc.asm:3146-3147）；</li>
+     *   <li>废墟 {@code DestroyedHQ_TSA}：{@code $CC,$CE / $CD,$CF}（bc.asm:3148-3149），
+     *       由 {@code Draw_Destroyed_HQ}（bc.asm:2185-2201）在打爆基地时写进
+     *       screen buffer（调用点 bc.asm:6677）。</li>
+     * </ul>
+     * 子调色板固定 0：写 nametable 后紧跟 {@code AND #%111111} 清掉高 2 位属性，
+     * 原注释写明 "HQ uses zero palette"（bc.asm:2113-2114）。
+     * 组 0 的四个槽即 {@code LevelPalette} 的 $0F/$17/$06/$00
+     * （通用黑 / 橙黄 $9D5B00 / 暗红 $6C0600 / 灰 $666666，bc.asm:3438）。
+     * 实测完好鹰徽只用到**槽 0、2、3**：拼出的 16×16 里 122 个非底色像素全落在
+     * 暗红与灰上，没有一像素取槽 1（橙黄）。所以原版基地是**银灰带暗红**，
+     * 既不是本项目早期矢量版的金色、也不是"黄鹰"的常见印象——
+     * 金色只是无 ROM 时的回退造型（{@link RomAssets} 未命中时才会走到）。
+     *
+     * <p>尺寸：原版鹰占 2×2 个 8×8 图块（16×16 NES 像素），而本作基地是
+     * 2×2 个大格（{@code BASE_TILES×TILE} = 32×32 逻辑像素），故按 {@code bw/16}
+     * 整数倍放大 blit；渲染管线已开 NEAREST_NEIGHBOR，不会糊边。
+     *
+     * @param destroyed true 画废墟，false 画完好鹰徽
+     */
+    private void drawEagleRom(Graphics2D g, int bx, int by, int bw, boolean destroyed) {
+        // tile 顺序：TL, TR, BL, BR —— 与 bc.asm 两行 TSA 的排布一致
+        int[] tiles = RomArt.eagleTiles(destroyed);
+        int[][] pal = NesPalette.levelPalette();
+        int half = bw / 2;   // 一块 8×8 → half×half，即 2s 倍放大，与 bw=32s 自洽
+        g.drawImage(romArt.tile(tiles[0], 0, pal, false), bx, by, half, half, null);
+        g.drawImage(romArt.tile(tiles[1], 0, pal, false), bx + half, by, half, half, null);
+        g.drawImage(romArt.tile(tiles[2], 0, pal, false), bx, by + half, half, half, null);
+        g.drawImage(romArt.tile(tiles[3], 0, pal, false), bx + half, by + half, half, half, null);
     }
 
     /** 草地画在最上层，遮住钻进去的坦克（需求 C5）。 */

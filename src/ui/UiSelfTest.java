@@ -20,6 +20,7 @@ import model.Asserts;
 import model.Dir;
 import model.EnemyType;
 import model.GameState;
+import model.Grid;
 import model.PowerUpType;
 import model.TileType;
 import model.Tuning;
@@ -73,6 +74,76 @@ public final class UiSelfTest {
         return false;
     }
 
+    /**
+     * 某矩形区域内的颜色直方图（键 = 0xRRGGBB，值 = 像素数）。
+     *
+     * <p>点阵图块有一半像素是「让背景」的槽 0，单点采样会随机落空；判造型
+     * 必须看整区域的色集合。
+     */
+    private static java.util.Map<Integer, Integer> regionColors(BufferedImage img,
+                                                                int x, int y, int size) {
+        java.util.Map<Integer, Integer> h = new java.util.LinkedHashMap<>();
+        int x1 = Math.min(img.getWidth(), x + size);
+        int y1 = Math.min(img.getHeight(), y + size);
+        for (int yy = Math.max(0, y); yy < y1; yy++) {
+            for (int xx = Math.max(0, x); xx < x1; xx++) {
+                h.merge(img.getRGB(xx, yy) & 0xFFFFFF, 1, Integer::sum);
+            }
+        }
+        return h;
+    }
+
+    /** 直方图里是否存在与 c 足够接近的色（且该色确有像素）。 */
+    private static boolean hasNear(java.util.Map<Integer, Integer> hist, Color c, int tol) {
+        for (java.util.Map.Entry<Integer, Integer> e : hist.entrySet()) {
+            if (e.getValue() > 0 && near(new Color(e.getKey()), c, tol)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 按 {@link RomArt#eagleTiles} 给的顺序把 2×2 个 8×8 图块拼成 16×16。
+     *
+     * <p>刻意在测试里**独立重拼**一遍，而不是读 Renderer 画出来的图：拼对没拼对
+     * 要能被单独证出来，否则拼装与渲染两处一起写错就互相掩盖。
+     */
+    private static int[][] eagleGrid(RomArt art, boolean destroyed, int[][] pal) {
+        int[] t = RomArt.eagleTiles(destroyed);
+        BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(new Color(NesPalette.rgb(NesPalette.UNIVERSAL_BG)));
+        g.fillRect(0, 0, 16, 16);
+        g.drawImage(art.tile(t[0], 0, pal, false), 0, 0, null);
+        g.drawImage(art.tile(t[1], 0, pal, false), 8, 0, null);
+        g.drawImage(art.tile(t[2], 0, pal, false), 0, 8, null);
+        g.drawImage(art.tile(t[3], 0, pal, false), 8, 8, null);
+        g.dispose();
+        int[][] g2 = new int[16][16];
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) g2[y][x] = img.getRGB(x, y) & 0xFFFFFF;
+        }
+        return g2;
+    }
+
+    /** 两块 8×8 是否逐像素同色（用左上角坐标定位）。 */
+    private static boolean rowEq(int[][] grid, int ay, int ax, int by, int bx) {
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                if (grid[ay + y][ax + x] != grid[by + y][bx + x]) return false;
+            }
+        }
+        return true;
+    }
+
+    /** 16×16 数组的颜色直方图。 */
+    private static java.util.Map<Integer, Integer> histOf(int[][] grid) {
+        java.util.Map<Integer, Integer> h = new java.util.LinkedHashMap<>();
+        for (int[] row : grid) {
+            for (int px : row) h.merge(px, 1, Integer::sum);
+        }
+        return h;
+    }
+
     public static void run(Asserts a) {
         renderTests(a);
         layoutTests(a);
@@ -106,10 +177,113 @@ public final class UiSelfTest {
         a.isTrue("砖墙用暖橙红 (实际 " + hex(brick) + ")",
                 nearAny(brick, 90, Theme.BRICK, Theme.BRICK_LIGHT, Theme.BRICK_DARK));
 
-        // 第 1 关：tile(6,12) 是基地
-        Color base = at(img, txCenter(6), tyCenter(12));
-        a.isTrue("基地用金色系 (实际 " + hex(base) + ")",
-                near(base, Theme.BASE_BODY, 110) || near(base, Theme.BASE_WING, 110));
+        /*
+         * 基地（老鹰）。三条理由决定了不能用单点采样、也不能钉死某个 rgb：
+         * 1) 鹰徽是 8×8 点阵，近半像素是「让背景」的槽 0，单点会随机落空；
+         * 2) 两条通路造型本就不同：无 ROM 是矢量金色老鹰，有 ROM 是原版
+         *    黑/灰/暗红鹰徽（LevelPalette 组 0 = $0F/$17/$06/$00，图块
+         *    bc.asm:3146-3147，调色板依据 bc.asm:2113-2114 "HQ uses zero palette"）。
+         *    金色是矢量版自造造型，**不是** ROM 色，拿它当唯一正解会误伤 CHR 通路；
+         * 3) 必须用 PLAYING 态渲染：debugJumpToStage 之后是 STAGE_INTRO，
+         *    overlay 把整屏压暗 62%，任何颜色判据都会失真。
+         */
+        a.group("U2b 基地（老鹰）配色");
+        World wb = new World(42L);
+        wb.debugJumpToStage(1);
+        wb.forceStateForTest(GameState.PLAYING);
+        BufferedImage imgb = new GamePanel(wb, null).renderToImage();
+        java.util.Map<Integer, Integer> baseHist = regionColors(imgb,
+                Grid.BASE_TX * Tuning.TILE * Theme.SCALE,
+                Grid.BASE_TY * Tuning.TILE * Theme.SCALE,
+                Tuning.BASE_TILES * Tuning.TILE * Theme.SCALE);
+        int basePix = Tuning.BASE_TILES * Tuning.TILE * Theme.SCALE;
+        basePix *= basePix;
+        int baseInk = 0;
+        boolean vectorGold = false;
+        boolean romEagle = false;
+        for (java.util.Map.Entry<Integer, Integer> e : baseHist.entrySet()) {
+            Color c = new Color(e.getKey());
+            if (Math.abs(c.getRed() - Theme.BG.getRed()) > 40
+                    || Math.abs(c.getGreen() - Theme.BG.getGreen()) > 40
+                    || Math.abs(c.getBlue() - Theme.BG.getBlue()) > 40) {
+                baseInk += e.getValue();
+            }
+            if (near(c, Theme.BASE_BODY, 40) || near(c, Theme.BASE_WING, 40)) vectorGold = true;
+        }
+        // ROM 通路 = 组 0 的灰（$00）与暗红（$06）同时在场。
+        // 只认灰不行：灰可能是别的东西，暗红才是这枚鹰徽的指纹色。
+        romEagle = hasNear(baseHist, new Color(NesPalette.rgb(0x00)), 24)
+                && hasNear(baseHist, new Color(NesPalette.rgb(0x06)), 24);
+        a.isTrue("基地区域画出了实体（非底色像素 " + baseInk + "/" + basePix + "）",
+                baseInk > basePix / 8);
+        a.isTrue("基地符合其通路造型（矢量金色=" + vectorGold + " / ROM 鹰徽=" + romEagle + "）",
+                vectorGold || romEagle);
+
+        /*
+         * U2c：鹰徽**拼装**正确性。截图对目在这套无头环境里不可靠（回传的图是纯黑），
+         * 所以改用徽记自身必然满足、拼错一定不满足的几何判据：
+         *  · 原版老鹰左右严格镜像 → 16×16 里 x 与 15-x 必须同色；
+         *  · 左右两块内容不同 → TL≠TR、BL≠BR，否则 tile 表写错；
+         *  · 上下两排内容不同 → TL≠BL，否则顺序写反；
+         *  · 完好与废墟是两套图块（bc.asm:3146-3149）→ 差异像素必须显著。
+         * 只在有 CHR 时断言：无 ROM 走矢量通路，本来就没有图块可拼。
+         */
+        if (RomAssets.available()) {
+            a.group("U2c 鹰徽图块拼装（几何硬判据）");
+            RomArt ea = new RomArt(RomAssets.chr());
+            int[][] epal = NesPalette.levelPalette();
+            int[][] alive = eagleGrid(ea, false, epal);
+            int[][] ruin = eagleGrid(ea, true, epal);
+
+            int mirrorBad = 0;
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 8; x++) {
+                    if (alive[y][x] != alive[y][15 - x]) mirrorBad++;
+                }
+            }
+            a.isTrue("完好鹰徽左右镜像（失配 " + mirrorBad + "/128）", mirrorBad <= 4);
+
+            a.isTrue("TL≠TR（左右两块内容不同）", !rowEq(alive, 0, 0, 0, 8));
+            a.isTrue("BL≠BR（左右两块内容不同）", !rowEq(alive, 8, 0, 8, 8));
+            a.isTrue("TL≠BL（上下两块内容不同）", !rowEq(alive, 0, 0, 8, 0));
+
+            int changed = 0;
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    if (alive[y][x] != ruin[y][x]) changed++;
+                }
+            }
+            a.isTrue("废墟与完好是两套图块（差异 " + changed + " 像素）", changed > 40);
+
+            /*
+             * 钉住"原版基地是银灰带暗红"这个实测结论。它同时是三道保险：
+             *  · 图块号写错 → 出现的色集合会变；
+             *  · 子调色板误用组 1/2/3 → 会冒出 $3C/$29/$00 之类的亮色；
+             *  · NES 主表被改坏（历史上曾自造出 $0F=紫色，整屏发紫）→ 灰值会变。
+             * 灰 = NES $00 = #666666，暗红 = NES $06 = #6C0600，均已在 U12 单独验过。
+             */
+            java.util.Set<Integer> eagleInk = new java.util.TreeSet<>();
+            for (int[] row : alive) {
+                for (int px : row) eagleInk.add(px);
+            }
+            int grey = NesPalette.rgb(0x00) & 0xFFFFFF;
+            int darkRed = NesPalette.rgb(0x06) & 0xFFFFFF;
+            a.isTrue("鹰徽用色限于组 0 的灰与暗红（实测色集 " + eagleInk.size() + " 色）",
+                    eagleInk.size() == 3
+                            && eagleInk.contains(grey) && eagleInk.contains(darkRed));
+            a.isTrue("鹰徽灰色即 NES $00=#666666 (实际 "
+                    + String.format("#%06X", grey) + ")", grey == 0x666666);
+
+            // 拼出来的必须真在游戏里出现：整局渲一次，基地区域应与 CHR 拼装一致
+            java.util.Map<Integer, Integer> aliveHist = histOf(alive);
+            int match = 0, total = 0;
+            for (java.util.Map.Entry<Integer, Integer> e : aliveHist.entrySet()) {
+                total += e.getValue();
+                if (baseHist.containsKey(e.getKey())) match += e.getValue();
+            }
+            a.isTrue("战场基地区域确实画的是这套鹰徽（同色像素 " + match + "/" + total + "）",
+                    match * 10 >= total * 9);
+        }
 
         // 第 4 关 tile(0,5) 是整格水（关卡数据 "Wf"）
         World w4 = new World(7L);

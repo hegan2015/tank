@@ -47,6 +47,16 @@ public final class World {
     private EnemySpawner spawner;
     /** 本局是否刷新了最高分（供结算画面提示）。 */
     private boolean newRecord;
+    /**
+     * 本关老鹰基地是否已被打爆。
+     *
+     * <p>必须单独留这个标记，而不是让渲染层去读 grid：{@link #destroyBase()} 会把基地
+     * 那 2×2 格清成 EMPTY，渲染层从地形里就再也读不到 BASE，于是画不出"废墟"。
+     * 原版同样是靠全局变量 {@code HQ_Status} 驱动废墟图的
+     * （bc.asm:6668-6677：{@code CMP #$C8} 命中基地后读 {@code HQ_Status}，
+     * 非零则进爆炸动画并 {@code JSR Draw_Destroyed_HQ}），这里等价。
+     */
+    private boolean baseDestroyed;
 
     // ---------------------------------------------------------------- 限时效果
     private double freezeTimer;      // 时钟：敌人冻结
@@ -98,6 +108,8 @@ public final class World {
     public int star(int i) { return players.get(i).star; }
     public int score() { return scoring.score(); }
     public int highScore() { return scoring.highScore(); }
+    /** 老鹰基地是否已被打爆（决定渲染完好鹰徽还是废墟）。 */
+    public boolean baseDestroyed() { return baseDestroyed; }
     public double stateTimer() { return stateTimer; }
     public double globalTime() { return globalTime; }
     /** 玩家1 的坦克。双人模式下玩家2 用 {@link #player(int)} 取。 */
@@ -240,6 +252,7 @@ public final class World {
         globalTime = 0;
         stage = 1;
         newRecord = false;
+        baseDestroyed = false;
         scoring.reset();
         clearEntities();
         spawner = null;
@@ -283,6 +296,7 @@ public final class World {
         this.stage = stageNo;
         grid = StageData.load(stageNo);
         stageTime = 0;
+        baseDestroyed = false;
         clearEntities();
         freezeTimer = 0;
         shovelTimer = 0;
@@ -780,7 +794,8 @@ public final class World {
     }
 
     private void destroyBase() {
-        // 基地 2×2 大格全部清空，视觉上"老鹰被毁"
+        // 基地 2×2 大格全部清空，视觉上"老鹰被毁"；标记留着让渲染层画废墟
+        baseDestroyed = true;
         for (int ty = Grid.BASE_TY; ty < Grid.BASE_TY + Tuning.BASE_TILES; ty++) {
             for (int tx = Grid.BASE_TX; tx < Grid.BASE_TX + Tuning.BASE_TILES; tx++) {
                 grid.fillTile(tx, ty, TileType.EMPTY);
