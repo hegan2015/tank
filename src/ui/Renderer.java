@@ -58,6 +58,52 @@ public final class Renderer {
     public static final String TITLE_HINT_CONTROLS_2P = "左 WASD+F    右 方向键+空格";
     public static final String TITLE_HINT_KEYS = "P 暂停   M 静音   F1 调试   F4 设置";
 
+    /*
+     * ---------------------------------------------------------------- 英文对照
+     * 下面几串是 {@code Settings.languageEnabled == false}（全英文 / ROM 优先）
+     * 时的替代文案。字符集刻意限制在 {@link RomArt#hasGlyph} 认可的范围内
+     * （A-Z、0-9、空格、逗号、斜杠）——ROM 的 PT1 字模没有小写、也没有冒号，
+     * 多写一个符号就画不出来（见 {@link RomArt#glyphChar} 的折叠说明）。
+     *
+     * 中文常量保持原样、不改成中英二维表：UiSelfTest ⑤/⑫ 直接引用
+     * {@link #HINTS}、{@link #TITLE_HINT_KEYS} 做宽度与行距实测，
+     * 动它们的形状会连带改掉一批与语言无关的排版断言。
+     */
+    public static final String TITLE_HINT_CONTROLS_1P_EN = "ARROWS MOVE  SPACE FIRE";
+    public static final String TITLE_HINT_CONTROLS_2P_EN = "P1 WASD/F  P2 ARROWS";
+    public static final String TITLE_HINT_KEYS_EN = "PAUSE P  MUTE M  SETUP F4";
+
+    /*
+     * HUD 正文与状态画面的英文串。同样限制在 {@link RomArt#hasGlyph} 字集内；
+     * 带 {@code %} 的两条必须与中文版<b>参数个数一致</b>（都只吃一个 double），
+     * 否则 String.format 抛 MissingFormatArgumentException。
+     */
+    public static final String EN_ON = "ON ";
+    public static final String EN_FREEZE = "ICE %.1fS";
+    public static final String EN_WALL = "WALL %.1fS";
+    public static final String EN_SCORE = "SCORE";
+    /** 带尾空格版：「得分 1,234」→「SCORE 1,234」，少一个空格就粘连。 */
+    public static final String EN_SCORE_SP = "SCORE ";
+    public static final String EN_HI = "HI ";
+    public static final String EN_READY = "READY";
+    public static final String EN_PAUSE = "PAUSE";
+    public static final String EN_PRESS_P = "PRESS P";
+    public static final String EN_BONUS = "BONUS ";
+    public static final String EN_NEXT_STAGE = "NEXT STAGE";
+    public static final String EN_PRESS_ENTER = "PRESS ENTER";
+    public static final String EN_ALL_STAGES = "ALL STAGES CLEAR";
+    public static final String EN_TITLE = "BATTLE CITY";
+
+
+    /**
+     * 标题菜单项文本，索引 = {@code World.menuCursor()}。
+     *
+     * <p>串取自 ROM：PRG {@code 0x52c6} "1 PLAYER"、{@code 0x52cf} "2 PLAYERS"
+     * （bc.asm:3102/3104 {@code a1Player}/{@code a2Players}）。第二项原版带 s，
+     * 这里照抄——不是笔误。
+     */
+    public static final String[] MENU_ITEMS_LABEL = {"1 PLAYER", "2 PLAYERS"};
+
     /**
      * HUD「操作」块的提示项，{键位, 动作}。
      *
@@ -68,10 +114,37 @@ public final class Renderer {
      */
     public static final String[][] HINTS = {
             {"方向键+空格", "单人·双人右"},
-            {"WASD+F", "双人左·P1"},
+            {"WASD/F", "双人左·P1"},
             {"P", "暂停"},
             {"M", "静音"},
             {"F4", "设置"},
+    };
+
+    /**
+     * HUD 分区标题，每行 {中文, ROM 英文}，顺序 = {@code drawHud} 的绘制顺序。
+     *
+     * <p>集中成表而不是在调用点写死字面量，是为了让 UiSelfTest 能整表遍历
+     * {@link RomArt#hasGlyph}：英文串里只要混进一个 ROM 没有的符号（{@code '+'}、
+     * {@code ':'} 之类），{@link #drawAscii} 就会<b>整串</b>回退矢量，
+     * 「全英文 = 整屏走 CHR」这个承诺静默失效——肉眼看不出来，只能靠遍历。
+     */
+    public static final String[][] HUD_SECTIONS = {
+            {"敌方残存", "ENEMY"},
+            {"关卡", "STAGE"},
+            {"命", "LIFE"},
+            {"星级", "STAR"},
+            {"进程", "PROGRESS"},
+            {"道具", "ITEM"},
+            {"操作", "KEYS"},
+    };
+
+    /** {@link #HINTS} 的全英文版；行数与键位列须与中文表一一对应。 */
+    public static final String[][] HINTS_EN = {
+            {"ARROWS", "1P MOVE"},
+            {"WASD", "2P MOVE"},
+            {"P", "PAUSE"},
+            {"M", "MUTE"},
+            {"F4", "SETUP"},
     };
 
     private final int s = Theme.SCALE;
@@ -973,7 +1046,7 @@ public final class Renderer {
         y += blockGap;
 
         // ---- 敌方残存（雷达网格）
-        y = section(g, x, y, innerW, "敌方残存");
+        y = section(g, x, y, innerW, secTitle(w, 0));
         int remaining = Math.max(0, w.enemiesRemaining());
         /*
          * 有 CHR 时用 ROM 自己的 $6A 图标（RomArt.reinforceIcon，16×8 双块），
@@ -1006,7 +1079,7 @@ public final class Renderer {
         y += rows * (iconSize + iconGap) + blockGap;
 
         // ---- 关卡
-        y = section(g, x, y, innerW, "关卡");
+        y = section(g, x, y, innerW, secTitle(w, 1));
         g.setColor(Theme.HUD_TEXT);
         String stageStr = String.valueOf(w.stage());
         drawAscii(g, stageStr, fontHead, Theme.HUD_TEXT, x,
@@ -1025,7 +1098,7 @@ public final class Renderer {
         y += fmHead.getHeight() + blockGap;
 
         // ---- 命
-        y = section(g, x, y, innerW, "命");
+        y = section(g, x, y, innerW, secTitle(w, 2));
         for (int pi = 0; pi < w.playerCount(); pi++) {
             Color body = pi == 1 ? Theme.PLAYER2_BODY : Theme.PLAYER_BODY;
             int lives = w.lives(pi);
@@ -1044,7 +1117,7 @@ public final class Renderer {
         y += blockGap;
 
         // ---- 星级
-        y = section(g, x, y, innerW, "星级");
+        y = section(g, x, y, innerW, secTitle(w, 3));
         for (int pi = 0; pi < w.playerCount(); pi++) {
             int star = w.star(pi);
             for (int i = 0; i < Tuning.STAR_MAX; i++) {
@@ -1058,7 +1131,7 @@ public final class Renderer {
         y += blockGap;
 
         // ---- 进程（击杀进度 + 场上敌数）
-        y = section(g, x, y, innerW, "进程");
+        y = section(g, x, y, innerW, secTitle(w, 4));
         int stageTotal = Math.max(1, Tuning.ENEMY_PER_STAGE);
         int killed = (w.spawner() == null ? 0 : w.spawner().killed());
         double ratio = Math.min(1.0, killed / (double) stageTotal);
@@ -1079,20 +1152,22 @@ public final class Renderer {
         // 的地方都必须自己 setFont，否则继承到不确定的上一档字体。
         g.setFont(fontLabel);
         g.setColor(Theme.HUD_DIM);
-        g.drawString("场上 " + w.enemiesAlive(), x, y + lineH);
+        g.drawString(lang(w, "场上 ", EN_ON) + w.enemiesAlive(), x, y + lineH);
         y = y + lineH + blockGap;
 
         // ---- 道具状态（高度按实际状态：无效果时画占位符占 1 行）
-        int itemTop = section(g, x, y, innerW, "道具");
+        int itemTop = section(g, x, y, innerW, secTitle(w, 5));
         int itemY = itemTop;
         if (frozen) {
             g.setColor(Theme.ENEMY_FAST);
-            g.drawString(String.format("冻结 %.1fs", w.freezeTimer()), x, itemY + lineH);
+            g.drawString(String.format(lang(w, "冻结 %.1fs", EN_FREEZE),
+                    w.freezeTimer()), x, itemY + lineH);
             itemY += itemLine;
         }
         if (shovel) {
             g.setColor(Theme.STEEL_LIGHT);
-            g.drawString(String.format("护墙 %.1fs", w.shovelTimer()), x, itemY + lineH);
+            g.drawString(String.format(lang(w, "护墙 %.1fs", EN_WALL),
+                    w.shovelTimer()), x, itemY + lineH);
             itemY += itemLine;
         }
         if (!frozen && !shovel) {
@@ -1102,13 +1177,14 @@ public final class Renderer {
         y = itemTop + itemLine * itemLines + blockGap;
 
         // ---- 操作提示（键位与动作并排单行，见 HINTS 的注释）
-        y = section(g, x, y, innerW, "操作");
+        y = section(g, x, y, innerW, secTitle(w, 6));
         g.setFont(fontLabel);
         // 键位列按最宽的一项对齐，动作列才不会参差不齐
         int keyColW = 0;
-        for (String[] h : HINTS) keyColW = Math.max(keyColW, fmLabel.stringWidth(h[0]));
+        String[][] hintRows = hints(w);
+        for (String[] h : hintRows) keyColW = Math.max(keyColW, fmLabel.stringWidth(h[0]));
         keyColW += Theme.S3;
-        for (String[] h : HINTS) {
+        for (String[] h : hintRows) {
             g.setColor(Theme.HUD_DIM);
             g.drawString(h[0], x, y + lineH);
             g.setColor(Theme.HUD_FAINT);
@@ -1120,7 +1196,7 @@ public final class Renderer {
         // 三行基线来自 scoreBaselines，行距等于真实字高，不会相碰也不会漏出面板底。
         g.setFont(fontLabel);
         g.setColor(Theme.HUD_DIM);
-        g.drawString("分数", x, scoreBase[0]);
+        g.drawString(lang(w, "分数", EN_SCORE), x, scoreBase[0]);
 
         g.setColor(Theme.HUD_TEXT);
         // 大分数是纯 ASCII，走 CHR；8 位数加千分位共 9 字符 = 216px > 192px 时
@@ -1135,7 +1211,7 @@ public final class Renderer {
          * 后面的数字仍走 CHR。偏移用矢量实测宽，不能用字符数乘算——汉字在
          * MONOSPACED 下是双宽，按 length 算会少让一位、造成叠字。
          */
-        String hiLabel = "最高 ";
+        String hiLabel = lang(w, "最高 ", EN_HI);
         g.drawString(hiLabel, x, scoreBase[2]);
         drawAscii(g, formatScore(w.highScore()), fontLabel, Theme.HUD_FAINT,
                 x + fmLabel.stringWidth(hiLabel), scoreBase[2], GLYPH_SMALL);
@@ -1236,12 +1312,48 @@ public final class Renderer {
         return false;
     }
 
+    /**
+     * 本次绘制是否只该出 ROM 英文串（{@code Settings.languageEnabled == false}）。
+     *
+     * <p>CHR 字模只有大写拉丁与数字（{@link RomArt#hasGlyph}），中文物理上画不出来，
+     * 于是「要 ROM 图块」与「要全中文」在混排下必然互相妥协。关掉语言开关就是显式
+     * 选定前者：整屏文案换成 ROM 原串，全部走图块通路，不再中英混排。
+     *
+     * <p>{@code w == null} 时按默认（中文）处理，方便没有 World 的离屏渲染路径。
+     */
+    private static boolean romTextOnly(World w) {
+        return w != null && !w.settings().languageEnabled();
+    }
+
+    /** 按语言开关二选一：{@code zh} 中文（默认）、{@code en} ROM 英文。 */
+    private static String lang(World w, String zh, String en) {
+        return romTextOnly(w) ? en : zh;
+    }
+
+    /** 第 {@code idx} 个 HUD 分区标题，按语言开关取中/英（见 {@link #HUD_SECTIONS}）。 */
+    private static String secTitle(World w, int idx) {
+        return lang(w, HUD_SECTIONS[idx][0], HUD_SECTIONS[idx][1]);
+    }
+
+    /** 按语言开关选 HUD 操作提示表（两表行数相同，排版断言共用）。 */
+    private static String[][] hints(World w) {
+        return romTextOnly(w) ? HINTS_EN : HINTS;
+    }
+
     /** 画一个 HUD 分区标题 + 分隔线，返回下一行 y。 */
     private int section(Graphics2D g, int x, int y, int w, String title) {
         g.setFont(fontLabel);
         FontMetrics fm = g.getFontMetrics(fontLabel);
         g.setColor(Theme.HUD_DIM);
-        g.drawString(title, x, y + fm.getAscent());
+        /*
+         * 走 drawAscii 而不是直接 drawString：全 ASCII 且有 CHR 时画的是 ROM 字模。
+         * 基线沿用 fm.getAscent()，行高仍按字体度量返回——**不随通路改变**，
+         * 否则换 ROM 会让整个 HUD 纵向排版漂移（U8c 的行带断言会立刻炸）。
+         */
+        if (!drawAscii(g, title, fontLabel, Theme.HUD_DIM, x,
+                y + fm.getAscent(), GLYPH_SMALL)) {
+            g.drawString(title, x, y + fm.getAscent());
+        }
         int lineY = y + fm.getHeight();
         g.setColor(Theme.HUD_RULE);
         g.fillRect(x, lineY, w, 1);
@@ -1291,24 +1403,57 @@ public final class Renderer {
         switch (w.state()) {
             case TITLE -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.78);
-                int pw = fieldW * 3 / 5;
-                int ph = 250;
-                int px = (fieldW - pw) / 2;
-                int py = fieldH / 2 - ph / 2;
+                int[] pr = titlePanelRect();
+                int pw = pr[2];
+                int ph = pr[3];
+                int px = pr[0];
+                int py = pr[1];
                 panel(g, px, py, pw, ph);
 
-                textCenter(g, "坦克大战", cxs, py + 72, fontTitle, Theme.HUD_ACCENT);
+                textCenter(g, lang(w, "坦克大战", EN_TITLE),
+                        cxs, py + 72, fontTitle, Theme.HUD_ACCENT);
                 textCenter(g, "BATTLE CITY", cxs, py + 100, fontHead, Theme.HUD_TEXT);
 
                 g.setColor(Theme.HUD_RULE);
                 g.fillRect(px + 40, py + 118, pw - 80, 1);
 
-                textCenter(g, w.settings().twoPlayer() ? "按 ENTER 开始（双人）" : "按 ENTER 开始",
-                        cxs, py + 152, fontBodyBold, Theme.HUD_TEXT);
+                // ---- 人数菜单：原版是 1 PLAYER / 2 PLAYERS 两项加一辆坦克光标
+                // （bc.asm:3018/3025 两项串，1930-1932 Title_JumpTable，
+                //  1962-1971 CurPos_To_PixelCoord：光标纵向 = CursorPos × 16）。
+                // 键盘无 SELECT 键，故改成方向键直选，见 World.menuCursor 注释。
+                int menuX = menuTextLeft(px);
+                int menuTop = menuBaseline(py, 0);
+                // 行距取 Theme.px(15)=20，与本画面其余行（188/208/232 的 20 间距）同
+                // 量纲；原版是 16 逻辑像素 = 64 物理，但本面板只有 250 物理高，
+                // 按原版比例塞不下「两项 + 三行提示」。
+                int menuRow = MENU_ROW;
+                boolean rom = romArt.chr().isLoaded();
+                for (int i = 0; i < World.MENU_ITEMS; i++) {
+                    textLeft(g, MENU_ITEMS_LABEL[i], menuX,
+                            menuTop + i * menuRow, fontBodyBold,
+                            w.menuCursor() == i ? Theme.HUD_ACCENT : Theme.HUD_TEXT);
+                }
+                // 光标：有 CHR 就用原版那辆坦克精灵，否则退回三角箭头
+                int[] cb = menuCursorBoxAt(py, w.menuCursor());   // 传面板顶，行内再叠 MENU_TOP
+                if (rom) {
+                    g.drawImage(romArt.menuCursorTank(), cb[0], cb[1], cb[2], cb[2], null);
+                } else {
+                    g.setColor(Theme.HUD_ACCENT);
+                    int cy = cb[1] + cb[2] / 2;
+                    int k = Theme.px(5);
+                    java.awt.Polygon tri = new java.awt.Polygon(
+                            new int[]{cb[0], cb[0], cb[0] + k},
+                            new int[]{cy - k, cy + k, cy}, 3);
+                    g.fillPolygon(tri);
+                }
+                textCenter(g, lang(w, "按 ENTER 开始", EN_PRESS_ENTER),
+                        cxs, py + 232, fontBodyBold, Theme.HUD_TEXT);
                 textCenter(g, w.settings().twoPlayer()
-                                ? TITLE_HINT_CONTROLS_2P : TITLE_HINT_CONTROLS_1P,
+                                ? lang(w, TITLE_HINT_CONTROLS_2P, TITLE_HINT_CONTROLS_2P_EN)
+                                : lang(w, TITLE_HINT_CONTROLS_1P, TITLE_HINT_CONTROLS_1P_EN),
                         cxs, py + 188, fontLabel, Theme.HUD_DIM);
-                textCenter(g, TITLE_HINT_KEYS, cxs, py + 208, fontLabel, Theme.HUD_FAINT);
+                textCenter(g, lang(w, TITLE_HINT_KEYS, TITLE_HINT_KEYS_EN),
+                        cxs, py + 208, fontLabel, Theme.HUD_FAINT);
             }
             case STAGE_INTRO -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.62);
@@ -1318,7 +1463,7 @@ public final class Renderer {
                 int py = fieldH / 2 - ph / 2;
                 panel(g, px, py, pw, ph);
                 textCenter(g, "STAGE " + w.stage(), cxs, py + 58, fontTitle, Theme.HUD_TEXT);
-                textCenter(g, "准备战斗", cxs, py + 88, fontLabel, Theme.HUD_DIM);
+                textCenter(g, lang(w, "准备战斗", EN_READY), cxs, py + 88, fontLabel, Theme.HUD_DIM);
             }
             case PAUSED -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.66);
@@ -1327,8 +1472,8 @@ public final class Renderer {
                 int px = (fieldW - pw) / 2;
                 int py = fieldH / 2 - ph / 2;
                 panel(g, px, py, pw, ph);
-                textCenter(g, "暂停", cxs, py + 58, fontTitle, Theme.HUD_ACCENT);
-                textCenter(g, "按 P 继续", cxs, py + 96, fontBody, Theme.HUD_TEXT);
+                textCenter(g, lang(w, "暂停", EN_PAUSE), cxs, py + 58, fontTitle, Theme.HUD_ACCENT);
+                textCenter(g, lang(w, "按 P 继续", EN_PRESS_P), cxs, py + 96, fontBody, Theme.HUD_TEXT);
             }
             case STAGE_CLEAR -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.62);
@@ -1338,9 +1483,11 @@ public final class Renderer {
                 int py = fieldH / 2 - ph / 2;
                 panel(g, px, py, pw, ph);
                 textCenter(g, "STAGE " + w.stage() + " CLEAR", cxs, py + 60, fontTitle, Theme.HUD_ACCENT);
-                textCenter(g, "关卡奖励 +" + formatScore(Tuning.STAGE_CLEAR_SCORE_UNIT * w.stage()),
+                textCenter(g, lang(w, "关卡奖励 +", EN_BONUS)
+                        + formatScore(Tuning.STAGE_CLEAR_SCORE_UNIT * w.stage()),
                         cxs, py + 96, fontBody, Theme.HUD_TEXT);
-                textCenter(g, "准备进入下一关", cxs, py + 126, fontLabel, Theme.HUD_DIM);
+                textCenter(g, lang(w, "准备进入下一关", EN_NEXT_STAGE),
+                        cxs, py + 126, fontLabel, Theme.HUD_DIM);
             }
             case GAME_OVER -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.76);
@@ -1350,11 +1497,13 @@ public final class Renderer {
                 int py = fieldH / 2 - ph / 2;
                 panel(g, px, py, pw, ph);
                 textCenter(g, "GAME OVER", cxs, py + 64, fontTitle, Theme.CARRIER_FLASH);
-                textCenter(g, "得分 " + formatScore(w.score()), cxs, py + 100, fontBodyBold, Theme.HUD_TEXT);
+                textCenter(g, lang(w, "得分 ", EN_SCORE_SP) + formatScore(w.score()),
+                        cxs, py + 100, fontBodyBold, Theme.HUD_TEXT);
                 if (w.newRecord()) {
                     textCenter(g, "★ 新纪录 ★", cxs, py + 124, fontLabel, Theme.HUD_ACCENT);
                 }
-                textCenter(g, "按 ENTER 重新开始", cxs, py + 152, fontLabel, Theme.HUD_DIM);
+                textCenter(g, lang(w, "按 ENTER 重新开始", EN_PRESS_ENTER),
+                        cxs, py + 152, fontLabel, Theme.HUD_DIM);
             }
             case ALL_CLEAR -> {
                 shade(g, 0, 0, fieldW, fieldH, 0.76);
@@ -1364,12 +1513,15 @@ public final class Renderer {
                 int py = fieldH / 2 - ph / 2;
                 panel(g, px, py, pw, ph);
                 textCenter(g, "ALL CLEAR", cxs, py + 60, fontTitle, Theme.HUD_ACCENT);
-                textCenter(g, "全部 " + Tuning.STAGE_COUNT + " 关通关", cxs, py + 96, fontBody, Theme.HUD_TEXT);
-                textCenter(g, "得分 " + formatScore(w.score()), cxs, py + 128, fontBodyBold, Theme.HUD_TEXT);
+                textCenter(g, lang(w, "全部 " + Tuning.STAGE_COUNT + " 关通关", EN_ALL_STAGES),
+                        cxs, py + 96, fontBody, Theme.HUD_TEXT);
+                textCenter(g, lang(w, "得分 ", EN_SCORE_SP) + formatScore(w.score()),
+                        cxs, py + 128, fontBodyBold, Theme.HUD_TEXT);
                 if (w.newRecord()) {
                     textCenter(g, "★ 新纪录 ★", cxs, py + 152, fontLabel, Theme.HUD_ACCENT);
                 }
-                textCenter(g, "按 ENTER 再来一次", cxs, py + 178, fontLabel, Theme.HUD_DIM);
+                textCenter(g, lang(w, "按 ENTER 再来一次", EN_PRESS_ENTER),
+                        cxs, py + 178, fontLabel, Theme.HUD_DIM);
             }
             default -> { }
         }
@@ -1394,6 +1546,43 @@ public final class Renderer {
         g.fillRect(x + w / 2 - 24, y, 48, 2);
     }
 
+    /** 标题菜单首行基线相对面板顶的偏移（物理像素）。 */
+    private static final int MENU_TOP = 142;
+    /** 标题菜单行距；原版 16 逻辑像素（CurPos_To_PixelCoord），见 drawOverlay 注释。 */
+    private static final int MENU_ROW = Theme.px(15);
+    /** 菜单项左缘相对面板左缘的偏移。 */
+    private static final int MENU_INSET = 40;
+    /** 标题面板高（物理像素）。 */
+    private static final int TITLE_PANEL_H = 250;
+
+    /**
+     * 菜单文字相对光标左缘的偏移，**两条渲染通路取同一个值**。
+     *
+     * <p>原版光标是一辆 16 逻辑像素宽的坦克，文字紧跟其后。这里不能按
+     * 「3 个字符宽」算：CHR 通路的字宽是 {@link #GLYPH_SMALL}（16 物理像素），
+     * 矢量通路是字体实测宽（约 10 物理像素），两者不等——按字符数折算会让
+     * 换 ROM 时文字位置跳变，且这个量纲混淆正是初版写法出错的地方
+     * （把逻辑像素当物理像素传给 drawAscii）。
+     *
+     * <p>取 {@code Theme.px(22)}：光标坦克 {@code Theme.px(16)=21} 加约 8 的物理间隙。
+     */
+    private int cursorPx() {
+        return Theme.px(22);
+    }
+
+    /**
+     * 左对齐文字；全 ASCII 且有 CHR 时走字形图块（判据同 {@link #drawAscii}），
+     * 档位固定 {@link #GLYPH_SMALL}——与 {@link #cursorPx} 的「1 字符 = 8 逻辑像素」
+     * 换算一致，菜单文字才不会与坦克光标错位。
+     */
+    private void textLeft(Graphics2D g, String text, int x, int baseline, Font f, Color c) {
+        if (!drawAscii(g, text, f, c, x, baseline, GLYPH_SMALL)) {
+            g.setFont(f);
+            g.setColor(c);
+            g.drawString(text, x, baseline);
+        }
+    }
+
     private void textCenter(Graphics2D g, String text, int cx, int baseline, Font f, Color c) {
         g.setFont(f);
         FontMetrics fm = g.getFontMetrics(f);
@@ -1402,6 +1591,54 @@ public final class Renderer {
     }
 
     // ================================================================ 测试钩子
+
+    /**
+     * 标题菜单光标在第 {@code cursor} 行的绘制框 {x, y, size}（物理像素）。
+     *
+     * <p>为什么要把它交出去：菜单两行<b>文字始终都在</b>，换光标时整幅画面的
+     * 墨迹分布几乎不变，靠「哪一行最黑」测不出光标动没动（UiSelfTest U23 第一版
+     * 就是这么误判的，实测位移恒为 0）。自测要的是「同一个固定框内，两帧是否不同」，
+     * 所以由渲染器交出它真正使用的框，而不是让测试再抄一遍常量。
+     *
+     * @param panelTop 标题面板顶 y（用 {@link #titlePanelTop}）
+     */
+    int[] menuCursorBoxAt(int panelTop, int cursor) {
+        return new int[]{titlePanelRect()[0] + MENU_INSET,
+                menuBaseline(panelTop, cursor) - Theme.px(13), Theme.px(16)};
+    }
+
+    /** 标题面板顶 y（物理像素），与 {@code drawOverlay} 的 TITLE 分支算法一致。 */
+    int titlePanelTop() { return (Tuning.FIELD * s - TITLE_PANEL_H) / 2; }
+
+    /**
+     * 标题面板矩形 {x, y, w, h}（物理像素）。绘制与自测共用同一份，
+     * 免得测试里再抄一遍「宽 = 战场 3/5、高 = 250」——抄了就可能出现
+     * 两边算法不一致的假断言（本文件曾因此写出恒真/恒假的判据）。
+     */
+    int[] titlePanelRect() {
+        int fieldPx = Tuning.FIELD * s;
+        int pw = fieldPx * 3 / 5;
+        return new int[]{(fieldPx - pw) / 2, titlePanelTop(), pw, TITLE_PANEL_H};
+    }
+
+    /** 菜单第 row 行文字的基线 y（物理像素）。 */
+    int menuBaseline(int panelTop, int row) { return panelTop + MENU_TOP + row * MENU_ROW; }
+
+    /** 菜单文字左缘 x（物理像素），已给光标让位。 */
+    int menuTextLeft(int panelX) { return panelX + MENU_INSET + cursorPx(); }
+
+    /** 菜单 CHR 通路的字距 = 字盒边长（物理像素）。 */
+    int menuGlyphPx() { return GLYPH_SMALL; }
+
+    /** 面板左右内缩（菜单与分隔线同源）。 */
+    int menuInset() { return MENU_INSET; }
+
+    /**
+     * {@code drawAscii} 实际落的墨盒顶边：{@code baseline - px + px/8}。
+     * 测试拿它判「行与行是否重叠」，否则只能靠扫像素猜。
+     */
+    static int inkTop(int baseline, int px) { return baseline - px + px / 8; }
+
 
     /** 供 UiSelfTest 使用。 */
     public Rectangle2D fieldRect() {

@@ -98,6 +98,15 @@ public final class GamePanel extends JPanel {
     private boolean pendingConfirm;
     private boolean pendingMute;
     private boolean pendingDebug;
+    /**
+     * 标题菜单的方向边沿（上=单人，下=双人）。
+     *
+     * <p>与 {@code pendingPause} 同一套「按下置位、消费后清零」的做法，但必须
+     * 先判 {@code held}：Swing 的 InputMap 在按键自动重复时会反复触发动作，
+     * 不过滤的话长按一次光标就会来回跳。
+     */
+    private boolean pendingUp;
+    private boolean pendingDown;
 
     /** 设置对话框是否已打开，挡住模态期间的重入（F4 连击）。 */
     private boolean settingsOpen;
@@ -182,10 +191,14 @@ public final class GamePanel extends JPanel {
         ActionMap am = getActionMap();
 
         // 方向键：单人归 P1，双人归屏幕右侧的 P2
-        bind(im, am, "UP", KeyEvent.VK_UP,
-                () -> pressOwned(KeyEvent.VK_UP, arrowPlayer(), Dir.UP));
-        bind(im, am, "DOWN", KeyEvent.VK_DOWN,
-                () -> pressOwned(KeyEvent.VK_DOWN, arrowPlayer(), Dir.DOWN));
+        bind(im, am, "UP", KeyEvent.VK_UP, () -> {
+            if (!held(arrowPlayer(), Dir.UP)) pendingUp = true;
+            pressOwned(KeyEvent.VK_UP, arrowPlayer(), Dir.UP);
+        });
+        bind(im, am, "DOWN", KeyEvent.VK_DOWN, () -> {
+            if (!held(arrowPlayer(), Dir.DOWN)) pendingDown = true;
+            pressOwned(KeyEvent.VK_DOWN, arrowPlayer(), Dir.DOWN);
+        });
         bind(im, am, "LEFT", KeyEvent.VK_LEFT,
                 () -> pressOwned(KeyEvent.VK_LEFT, arrowPlayer(), Dir.LEFT));
         bind(im, am, "RIGHT", KeyEvent.VK_RIGHT,
@@ -433,11 +446,15 @@ public final class GamePanel extends JPanel {
             frameInputs[0].confirmPressed = pendingConfirm;
             frameInputs[0].mutePressed = pendingMute;
             frameInputs[0].debugPressed = pendingDebug;
+            frameInputs[0].upPressed = pendingUp;
+            frameInputs[0].downPressed = pendingDown;
 
             pendingPause = false;
             pendingConfirm = false;
             pendingMute = false;
             pendingDebug = false;
+            pendingUp = false;
+            pendingDown = false;
 
             // 热调参在 world.step 之前应用，让调整当帧就生效。
             if (pendingLivesDelta != 0) {

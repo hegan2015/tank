@@ -344,6 +344,19 @@ public final class RomArt {
     }
 
     /**
+     * 标题菜单光标 = **玩家 1 的那辆坦克**，静止、朝上。
+     *
+     * <p>ROM 里光标不是箭头：菜单的坦克精灵直接借用玩家坦克图块，跳关时按
+     * {@code Title_JumpTable}（bc.asm:1962-1971）取 {@code Cur_X_Position}
+     * 并把 {@code Cur_Y_Position = CursorPos × 16} 换算成像素坐标。
+     * 基址用 {@link #PLAYER_TANK_BASE}（$00，见 tankTileBase 注释与记忆纠错）、
+     * 调色板取玩家 1 组（{@code tankPaletteGroup}：{@code playerSlot & 1} = 0）。
+     */
+    public BufferedImage menuCursorTank() {
+        return tankSprite(PLAYER_TANK_BASE, 0, 0, 0);
+    }
+
+    /**
      * 子弹：**8×16**（不是 16×16）。
      *
      * <p>基址 $B1 + 方向×2（bc.asm:5707-5713 的 {@code LDA #2 / STA TSA_Pal /

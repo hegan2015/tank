@@ -48,6 +48,20 @@ public final class World {
     /** 本局是否刷新了最高分（供结算画面提示）。 */
     private boolean newRecord;
     /**
+     * 标题菜单光标：0 = 1 PLAYER，1 = 2 PLAYERS。
+     *
+     * <p>原版是 {@code CursorPos}（bc.asm:123），三项菜单 0..2 用 SELECT 循环
+     * （1861 {@code INC CursorPos} / 1887-1891 到 3 归零），光标本体是一辆坦克
+     * 精灵，纵向位置 = {@code CursorPos × 16}（{@code CurPos_To_PixelCoord}，
+     * 1962-1971）。本移植有两点差异，都是被迫的：
+     * <ul>
+     *   <li>第三项 CONSTRUCTION（掩关建造关卡）本工程没有对应玩法，故只做两项；</li>
+     *   <li>原版靠 SELECT 键循环，键盘没有这个键，改成方向键**直选**——
+     *       上=单人、下=双人，与原版「光标行号 = 人数 - 1」的语义等价。</li>
+     * </ul>
+     */
+    private int menuCursor;
+    /**
      * 本关老鹰基地是否已被打爆。
      *
      * <p>必须单独留这个标记，而不是让渲染层去读 grid：{@link #destroyBase()} 会把基地
@@ -118,6 +132,23 @@ public final class World {
     public Tank player(int i) { return players.get(i).tank; }
     /** 参战人数（1 或 2）。 */
     public int playerCount() { return players.size(); }
+    /** 标题菜单光标（0 = 单人，1 = 双人），渲染层据此画坦克光标的位置。 */
+    public int menuCursor() { return menuCursor; }
+
+    /**
+     * 移动标题菜单光标并**立即落到设置上**。
+     *
+     * <p>之所以不等到确认再写 {@code settings}：HUD/标题渲染读的就是
+     * {@code settings.twoPlayer()}（Renderer 1305-1310），若只在开局时写一次，
+     * 光标移动与画面上的人数提示就会各说各话。
+     */
+    public void setMenuCursor(int idx) {
+        menuCursor = Math.max(0, Math.min(MENU_ITEMS - 1, idx));
+        settings.setPlayers(menuCursor + 1);
+    }
+
+    /** 菜单项数：1 PLAYER / 2 PLAYERS（原版的 CONSTRUCTION 需要掩关玩法，未移植）。 */
+    public static final int MENU_ITEMS = 2;
     /** 指定玩家的完整槽位。 */
     public Player playerSlot(int i) { return players.get(i); }
     /** 按坦克对象反查玩家槽位；不是玩家坦克返回 {@code null}。 */
@@ -248,6 +279,7 @@ public final class World {
     /** 回到标题画面。 */
     public void resetToTitle() {
         state = GameState.TITLE;
+        menuCursor = settings.twoPlayer() ? 1 : 0;
         stateTimer = 0;
         globalTime = 0;
         stage = 1;
@@ -393,6 +425,8 @@ public final class World {
             out.confirmPressed |= in.confirmPressed;
             out.mutePressed |= in.mutePressed;
             out.debugPressed |= in.debugPressed;
+            out.upPressed |= in.upPressed;
+            out.downPressed |= in.downPressed;
         }
         return out;
     }
@@ -402,6 +436,13 @@ public final class World {
     private void updateStateMachine(Input in) {
         switch (state) {
             case TITLE -> {
+                // 方向键直选人数（见 menuCursor 注释）。这里用边沿量而不用 in.dir：
+                // dir 是持续量，标题画面玩家不移动，且一次按键会跨多个逻辑帧重复消费。
+                if (in.upPressed) {
+                    setMenuCursor(0);
+                } else if (in.downPressed) {
+                    setMenuCursor(1);
+                }
                 if (in.confirmPressed) {
                     startNewGame();
                 }

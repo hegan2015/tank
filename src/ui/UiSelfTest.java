@@ -151,6 +151,8 @@ public final class UiSelfTest {
         loopTests(a);
         keyBindingTests(a);
         fireDebounceTests(a);
+        titleMenuTests(a);
+        languageTests(a);
     }
 
     // ================================================================ 渲染
@@ -1361,6 +1363,247 @@ public final class UiSelfTest {
             prev = now;
         }
         return spawned;
+    }
+
+    /**
+     * U23：标题人数菜单。
+     *
+     * <p>原版标题是「1 PLAYER / 2 PLAYERS」两项 + 一辆坦克光标，靠 SELECT 循环
+     * （bc.asm:1858-1891），光标纵向 = {@code CursorPos × 16}
+     * （{@code CurPos_To_PixelCoord}，1962-1971）。本移植键盘没有 SELECT，改成
+     * 方向键直选，所以必须验三件事：
+     * ① 方向键边沿真的改到光标；② 按键自动重复不会让光标来回抖；
+     * ③ 光标行在像素上真的下移了一整行（画面对得上状态，而不只是字段变了）。
+     */
+    private static void titleMenuTests(Asserts a) {
+        a.group("U23 标题人数菜单：方向键直选 + 光标行移动");
+
+        World w = new World(61L);                 // 构造后即为 TITLE，人数默认 1
+        GamePanel g = new GamePanel(w, null);
+        a.eqInt("默认光标在第一项（单人）", 0, w.menuCursor());
+        a.isFalse("默认不是双人", w.settings().twoPlayer());
+
+        press(g, KeyEvent.VK_DOWN);
+        g.stepOnce();
+        a.eqInt("按 ↓ 光标到第二项", 1, w.menuCursor());
+        a.isTrue("光标到第二项即切双人", w.settings().twoPlayer());
+
+        press(g, KeyEvent.VK_UP);
+        g.stepOnce();
+        a.eqInt("按 ↑ 回到第一项", 0, w.menuCursor());
+        a.eqInt("回到第一项即切回单人", 1, w.settings().players());
+
+        // 自动重复：↑ 仍按着，再走一帧不应把光标弹回/抖动。
+        // 这里必须用真实按键路径而不是 injectInput——边沿量正是由
+        // GamePanel 的 held() 过滤后才会挂到 frameInputs 上。
+        g.stepOnce();
+        g.stepOnce();
+        a.eqInt("按住不放不会让光标乱跳", 0, w.menuCursor());
+
+        // 光标必须真的改画面。判据不能是「哪行墨迹最多」：菜单两行文字始终都在，
+        // 换光标时整幅画面墨迹几乎不变，那样测出来位移恒为 0（第一版就栽在这）。
+        // 改成对渲染器交出的光标框做区域差分，并额外验「平移一致性」。
+        World wa = new World(62L);
+        World wb = new World(62L);
+        wb.setMenuCursor(1);
+        BufferedImage ia = titleFrame(wa);
+        BufferedImage ib = titleFrame(wb);
+        Renderer r = new Renderer();
+        int top = r.titlePanelTop();
+        int[] b0 = r.menuCursorBoxAt(top, 0);
+        int[] b1 = r.menuCursorBoxAt(top, 1);
+        a.eqInt("光标框宽 = 16 逻辑像素", Theme.px(16), b0[2]);
+        a.isTrue("光标框落在画面内", b0[1] > 0 && b1[1] + b1[2] < ia.getHeight());
+        int dCur = regionDiff(ia, b0, ib, b0);
+        int dPrev = regionDiff(ia, b1, ib, b1);
+        a.isTrue("选中行内画面确有变化 (" + dCur + " px)", dCur > 20);
+        a.isTrue("上一行确实清空 (" + dPrev + " px)", dPrev > 20);
+        // 平移一致性：光标 1 的第 1 行 == 光标 0 的第 0 行 ⇒ 同一图形整体下移
+        a.eqInt("两行是同一图形平移（框内逐像素相等）", 0, regionDiff(ia, b0, ib, b1));
+
+        // ---- 排版几何。刻意用 Renderer 交出的布局量算，不去扫像素：
+        // 初版的 bug 是把「行距 / 光标偏移」按逻辑像素传给吃物理像素的
+        // drawAscii，行距与偏移双双缩水，末行墨盒顶到面板下缘、光标错位。
+        // 扫像素抓不到这个（面板描边本身就是亮像素），几何判据一行就钉死。
+        int[] pr = r.titlePanelRect();
+        int glyph = r.menuGlyphPx();
+        int pad = r.menuInset();
+        int base0 = r.menuBaseline(pr[1], 0);
+        int base1 = r.menuBaseline(pr[1], 1);
+        a.isTrue("菜单行距 ≥ 字盒高，两行不重叠 (行距=" + (base1 - base0) + " ≥ " + glyph + ")",
+                base1 - base0 >= glyph);
+        int firstInkTop = Renderer.inkTop(base0, glyph);
+        int lastInkBottom = Renderer.inkTop(base1, glyph) + glyph;
+        a.isTrue("首行墨盒未越面板顶 (" + firstInkTop + " ≥ " + pr[1] + ")",
+                firstInkTop >= pr[1]);
+        a.isTrue("末行墨盒未越面板底 (" + lastInkBottom + " ≤ " + (pr[1] + pr[3]) + ")",
+                lastInkBottom <= pr[1] + pr[3]);
+        // 最长项 "2 PLAYERS" 的字串右缘不得越过面板右内边
+        int textRight = r.menuTextLeft(pr[0]) + Renderer.MENU_ITEMS_LABEL[1].length() * glyph;
+        a.isTrue("菜单文字右缘在面板内 (" + textRight + " ≤ " + (pr[0] + pr[2] - pad) + ")",
+                textRight <= pr[0] + pr[2] - pad);
+        // 光标框必须跨过它那一行的基线，否则就是错行/错单位
+        a.isTrue("光标框跨过选中行基线", b1[1] <= base1 && b1[1] + b1[2] >= base1);
+        // 文字左缘必须让开光标的右缘，否则坦克压在字母上——初版把光标偏移按
+        // 逻辑像素传进吃物理像素的通路，就是这个重叠现象。
+        int cursorRight = b1[0] + b1[2];
+        int textLeft = r.menuTextLeft(pr[0]);
+        a.isTrue("菜单文字让开光标右缘 (" + textLeft + " ≥ " + cursorRight + ")",
+                textLeft >= cursorRight);
+
+        // 选中项确认后必须按光标人数开局
+        World wc = new World(63L);
+        GamePanel gc = new GamePanel(wc, null);
+        press(gc, KeyEvent.VK_DOWN);
+        gc.stepOnce();
+        gc.injectInput(null, false, false, true);   // ENTER
+        gc.stepOnce();
+        a.eqInt("确认后按菜单人数开局", 2, wc.playerCount());
+
+        // 菜单只该在标题态吃方向键：游玩态 ↑ 不能偷偷改光标
+        World wd = new World(64L);
+        wd.debugJumpToStage(1);
+        GamePanel gd = new GamePanel(wd, null);
+        press(gd, KeyEvent.VK_DOWN);
+        gd.stepOnce();
+        a.eqInt("游玩态按 ↓ 不改菜单光标", 0, wd.menuCursor());
+
+        // 回到标题时光标要跟着当前设置复位，否则「显示单人、实际双人」
+        World we = new World(65L);
+        we.settings().setPlayers(2);
+        we.debugJumpToStage(1);
+        we.resetToTitle();
+        a.eqInt("回标题时光标对齐当前人数", 1, we.menuCursor());
+    }
+
+    /** 渲染一帧标题画面（TITLE 态）。 */
+    private static BufferedImage titleFrame(World w) {
+        Renderer rr = new Renderer();
+        Dimension d = rr.preferredSize();
+        BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g0 = img.createGraphics();
+        try {
+            rr.paint(g0, w, false);
+        } finally {
+            g0.dispose();
+        }
+        return img;
+    }
+
+    /**
+     * 两幅图各取一个等尺寸框，返回框内颜色不同的像素数。
+     *
+     * <p>不用整帧 diff：整帧里标题大字、暗化底等共同内容太多，变化占比小、
+     * 阈值难定；限定在光标框内，「画了/没画」直接体现为计数。
+     */
+    private static int regionDiff(BufferedImage x0, int[] boxA,
+                                  BufferedImage x1, int[] boxB) {
+        int n = 0;
+        for (int dy = 0; dy < boxA[2]; dy++) {
+            for (int dx = 0; dx < boxA[2]; dx++) {
+                if (x0.getRGB(boxA[0] + dx, boxA[1] + dy)
+                        != x1.getRGB(boxB[0] + dx, boxB[1] + dy)) n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * U24：语言开关（{@code Settings.languageEnabled}）。
+     *
+     * <p>CHR 只有大写拉丁/数字字模（{@link RomArt#hasGlyph}），中文画不出来，
+     * 所以「要 ROM 图块」与「要全中文」必然冲突。这个开关就是让用户显式二选一，
+     * 于是需要两类判据：
+     * ① <b>字集闭环</b>——凡走图块通路的候选串（纯 ASCII 串）都必须落在
+     *    {@code hasGlyph} 内。{@code drawAscii} 是「一个字符缺就整串回退」，
+     *    漏一个 {@code '+'} 会让该串静默变回矢量，肉眼在混排下根本看不出，
+     *    所以这里用反射把 Renderer 里所有 String/String[]/String[][] 常量过一遍，
+     *    <b>不靠手工登记表</b>（手工表会漏登记，漏了断言就等于没写）。
+     * ② <b>效果闭环</b>——关掉中文后，HUD 上真的多出图块字形（白色像素变多）。
+     */
+    private static void languageTests(Asserts a) {
+        a.group("U24 语言开关：英文串限 ROM 字集 + 关掉中文后 CHR 覆盖变大");
+
+        // ① 反射遍历 Renderer 的字符串常量
+        int checked = 0;
+        List<String> bad = new ArrayList<>();
+        try {
+            for (java.lang.reflect.Field f : Renderer.class.getFields()) {
+                if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                Class<?> t = f.getType();
+                List<String> vals = new ArrayList<>();
+                if (t == String.class) {
+                    Object v = f.get(null);
+                    if (v != null) vals.add((String) v);
+                } else if (t == String[].class) {
+                    String[] arr = (String[]) f.get(null);
+                    if (arr != null) for (String v : arr) if (v != null) vals.add(v);
+                } else if (t == String[][].class) {
+                    String[][] arr = (String[][]) f.get(null);
+                    if (arr != null) for (String[] row : arr)
+                        for (String v : row) if (v != null) vals.add(v);
+                }
+                for (String v : vals) {
+                    // 含非 ASCII（中文）的串本来就注定走矢量，不参与本判据
+                    if (!isPureAscii(v)) continue;
+                    checked++;
+                    // 格式化占位（%.1f 等）不是要画出来的字符，先剥掉再核字集
+                    String probe = v.replaceAll("%-?\\d*(\\.\\d+)?[dfis]", "0");
+                    for (int i = 0; i < probe.length(); i++) {
+                        if (!RomArt.hasGlyph(probe.charAt(i))) {
+                            bad.add(f.getName() + " 缺字形 '" + probe.charAt(i) + "' → " + v);
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            a.isTrue("反射读 Renderer 常量失败：" + e.getMessage(), false);
+            return;
+        }
+        a.isTrue("参与字集校验的 ASCII 串 ≥ 20 条（实测 " + checked + "）", checked >= 20);
+        a.isTrue("全部 ASCII 串落在 ROM 字集内，违规：" + bad, bad.isEmpty());
+
+        // ② 关掉中文 → 更多串走图块 → 白色字形像素必须变多（仅有 CHR 时可测）
+        if (!RomAssets.available()) return;
+        World zh = new World(71L);
+        zh.debugJumpToStage(12);
+        World en = new World(71L);
+        en.debugJumpToStage(12);
+        en.settings().setLanguageEnabled(false);
+        int whiteZh = whitePixels(zh);
+        int whiteEn = whitePixels(en);
+        a.isTrue("英文模式白字像素 " + whiteEn + " > 中文模式 " + whiteZh
+                + "（分区标题也进了 CHR）", whiteEn > whiteZh);
+        a.isTrue("英文模式仍有图块字形 (" + whiteEn + ")", whiteEn > 0);
+    }
+
+    private static boolean isPureAscii(String v) {
+        for (int i = 0; i < v.length(); i++) {
+            if (v.charAt(i) > 0x7F) return false;
+        }
+        return true;
+    }
+
+    /** HUD 区里的纯白像素数——CHR 字形主体实测恒为 #FFFFFF（见 U8d）。 */
+    private static int whitePixels(World w) {
+        Renderer r = new Renderer();
+        Dimension d = r.preferredSize();
+        BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g0 = img.createGraphics();
+        try {
+            r.paint(g0, w, false);
+        } finally {
+            g0.dispose();
+        }
+        int x0 = Tuning.FIELD * Theme.SCALE;
+        int n = 0;
+        for (int y = 0; y < d.height; y++) {
+            for (int x = x0; x < d.width; x++) {
+                if ((img.getRGB(x, y) & 0xFFFFFF) == 0xFFFFFF) n++;
+            }
+        }
+        return n;
     }
 
     private static String hex(Color c) {

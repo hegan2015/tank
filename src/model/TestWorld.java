@@ -500,6 +500,50 @@ public final class TestWorld {
             a.isTrue("背景音乐可再开启", s.music());
         }
 
+        a.group("W18c 设置：中文文案开关默认值与落盘往返");
+        {
+            // 默认必须开中文：关掉等于把所有提示换成英文，属于用户显式选择，
+            // 不能是默认行为（P0-1 只做「ROM 优先」那半会改掉既有体验）。
+            Settings d = new Settings();
+            a.isTrue("默认启用中文文案", d.languageEnabled());
+            d.setLanguageEnabled(false);
+            a.isTrue("可切到全英文（对齐 CHR 字模）", !d.languageEnabled());
+            d.setLanguageEnabled(true);
+            a.isTrue("可切回中文", d.languageEnabled());
+            d.resetToDefaults();
+            a.isTrue("恢复默认回到中文", d.languageEnabled());
+
+            java.nio.file.Path dir = null;
+            try {
+                dir = java.nio.file.Files.createTempDirectory("tank-lang");
+                Settings s1 = new Settings();
+                s1.attachHome(dir);
+                s1.setLanguageEnabled(false);
+                s1.save();
+
+                Settings s2 = new Settings();
+                s2.attachHome(dir);
+                a.isTrue("全英文设置跨重启保持", !s2.languageEnabled());
+
+                s2.setLanguageEnabled(true);
+                s2.save();
+                Settings s3 = new Settings();
+                s3.attachHome(dir);
+                a.isTrue("中文设置跨重启保持", s3.languageEnabled());
+            } catch (java.io.IOException ex) {
+                a.isTrue("临时目录可创建", false);
+            } finally {
+                if (dir != null) {
+                    try {
+                        java.nio.file.Files.deleteIfExists(dir.resolve(".settings"));
+                        java.nio.file.Files.deleteIfExists(dir);
+                    } catch (java.io.IOException ignored) {
+                        // 清理失败不影响结论
+                    }
+                }
+            }
+        }
+
         a.group("W18b 设置：背景音乐开关落盘往返");
         {
             java.nio.file.Path dir = null;

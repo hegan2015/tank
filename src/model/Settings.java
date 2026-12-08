@@ -10,7 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 可配置项：命数、速度倍率、静音。
+ * 可配置项：命数、速度倍率、静音、中文文案开关。
  *
  * <p>与 {@link Tuning} 的分工：{@code Tuning} 是<b>设计基线</b>（编译期常量，
  * 自测对其断言）；本类是<b>玩家可改的运行时覆盖</b>，默认值取自 Tuning，
@@ -60,6 +60,23 @@ public final class Settings {
     public static final int PLAYERS_MIN = 1;
     public static final int PLAYERS_MAX = 2;
 
+    /**
+     * 默认是否启用中文文案：true（保持既有体验不变）。
+     *
+     * <p><b>为什么必须有这个开关</b>：CHR 里的字模只有大写字母与数字，这是 ROM 的
+     * 硬事实——HUD 走图块通路时<b>物理上画不出中文</b>（字形缺失只能逐串回退矢量）。
+     * 此前只做了「ROM 优先」这一半，缺「用户优先」那一半：想全中文就得整套放弃
+     * CHR 图块，两个诉求直接打架。
+     *
+     * <p>关掉（false）后全部文案走 ASCII 字模通路，串一律取 ROM 原串
+     * （1 PLAYER / 2 PLAYERS …，见 PRG $52c6/$52cf），HUD 不再中英混排。
+     * 开着（默认）时按串逐条判定：ASCII 走图块、含中文走矢量——即
+     * {@code Renderer.drawAscii} 的现有行为。
+     *
+     * <p>随 {@code .settings} 落盘，跨重启保持。
+     */
+    public static final boolean DEFAULT_LANGUAGE = true;
+
     /** 设置文件名。与最高分文件同目录，便于用户一并备份/清理。 */
     private static final String SETTINGS_FILE = ".settings";
 
@@ -78,6 +95,7 @@ public final class Settings {
     private boolean muted = DEFAULT_MUTED;
     private boolean retainStar = DEFAULT_RETAIN_STAR;
     private boolean music = DEFAULT_MUSIC;
+    private boolean languageEnabled = DEFAULT_LANGUAGE;
 
     /** 设置文件所在目录；{@code null} 表示不落盘（自测/临时实例）。 */
     private Path home;
@@ -162,6 +180,19 @@ public final class Settings {
     /** 设置背景音乐开关。 */
     public void setMusic(boolean v) { music = v; }
 
+    // ================================================================ 文案语言
+
+    /**
+     * 是否允许中文文案。false = 全英文（对齐 CHR 字模，ROM 优先）。
+     *
+     * <p>读侧在 {@code Renderer}：为 false 时连菜单、提示都换成 ROM 原串，
+     * 于是整屏都能走图块通路。
+     */
+    public boolean languageEnabled() { return languageEnabled; }
+
+    /** 设置中文文案开关。 */
+    public void setLanguageEnabled(boolean v) { languageEnabled = v; }
+
     // ================================================================ 默认值 / 持久化
 
     /** 全部恢复设计默认值（不落盘，由调用方决定是否 {@link #save()}）。 */
@@ -172,6 +203,7 @@ public final class Settings {
         muted = DEFAULT_MUTED;
         retainStar = DEFAULT_RETAIN_STAR;
         music = DEFAULT_MUSIC;
+        languageEnabled = DEFAULT_LANGUAGE;
     }
 
     /** 是否有可写入的目录。 */
@@ -227,6 +259,12 @@ public final class Settings {
                 if (musicV.trim().equalsIgnoreCase("true")) music = true;
                 else if (musicV.trim().equalsIgnoreCase("false")) music = false;
             }
+            String langV = kv.get("language");
+            if (langV != null) {
+                // 只认字面 true/false：写 0/1/yes 一律保持默认，不做猜谜式容错
+                if (langV.trim().equalsIgnoreCase("true")) languageEnabled = true;
+                else if (langV.trim().equalsIgnoreCase("false")) languageEnabled = false;
+            }
         } catch (IOException | RuntimeException e) {
             // 文件损坏/编码异常：保持默认，不影响启动
         }
@@ -245,7 +283,8 @@ public final class Settings {
                 + "speed=" + String.format(java.util.Locale.ROOT, "%.2f", speedScale) + "\n"
                 + "muted=" + muted + "\n"
                 + "retainStar=" + retainStar + "\n"
-                + "music=" + music + "\n";
+                + "music=" + music + "\n"
+                + "language=" + languageEnabled + "\n";
         try {
             Files.createDirectories(home);
             Path target = home.resolve(SETTINGS_FILE);

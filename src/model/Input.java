@@ -23,6 +23,12 @@ public final class Input {
     public boolean mutePressed;
     /** 本帧是否按下切换调试信息（F1，边沿触发）。 */
     public boolean debugPressed;
+    /** 本帧是否刚按下「上」（边沿触发）。标题菜单用它选人数，游玩态不消费：
+     *  游玩中的移动是持续量 {@link #dir}，拿它当菜单输入会让一次按键被多个
+     *  逻辑帧重复消费。 */
+    public boolean upPressed;
+    /** 本帧是否刚按下「下」（边沿触发），语义同 {@link #upPressed}。 */
+    public boolean downPressed;
 
     /** 全空输入，作为默认值。 */
     public static final Input NONE = new Input();
@@ -34,6 +40,8 @@ public final class Input {
         confirmPressed = false;
         mutePressed = false;
         debugPressed = false;
+        upPressed = false;
+        downPressed = false;
     }
 
     public void copyFrom(Input o) {
@@ -43,6 +51,8 @@ public final class Input {
         confirmPressed = o.confirmPressed;
         mutePressed = o.mutePressed;
         debugPressed = o.debugPressed;
+        upPressed = o.upPressed;
+        downPressed = o.downPressed;
     }
 
     /** 清掉边沿触发标志，避免一次按键被多个逻辑帧消费。 */
@@ -51,6 +61,8 @@ public final class Input {
         confirmPressed = false;
         mutePressed = false;
         debugPressed = false;
+        upPressed = false;
+        downPressed = false;
     }
 
     @Override public String toString() {

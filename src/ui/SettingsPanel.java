@@ -51,6 +51,7 @@ public final class SettingsPanel extends JDialog {
     private final JSlider speedSlider;
     private final JCheckBox muteBox;
     private final JCheckBox retainStarBox;
+    private final JCheckBox languageBox;
     private final JRadioButton onePlayerRadio;
     private final JRadioButton twoPlayerRadio;
     private final JLabel livesValue = new JLabel();
@@ -173,6 +174,34 @@ public final class SettingsPanel extends JDialog {
         });
         form.add(retainStarBox);
 
+        // ---- 界面 ----
+        form.add(Box.createVerticalStrut(Theme.px(10)));
+        form.add(sectionTitle("界面"));
+
+        /*
+         * 语言开关的存在理由：CHR 字模只有大写拉丁与数字（RomArt.hasGlyph），
+         * 中文在图块通路下物理上画不出来，只能逐串回退矢量字体，于是同一屏
+         * 会中英混排。勾掉中文 = 明确选「ROM 优先」，全部文案换成 ROM 原串。
+         * 不新占游戏内快捷键：P/M/F1/F4 已用满，再加键会挤占对局操作。
+         */
+        languageBox = new JCheckBox("中文文案（取消 = 全英文，对齐 ROM 字模）",
+                settings.languageEnabled());
+        languageBox.setOpaque(false);
+        languageBox.setForeground(Theme.HUD_TEXT);
+        languageBox.setFont(Theme.plain());
+        languageBox.setFocusPainted(false);
+        languageBox.addActionListener(e -> {
+            settings.setLanguageEnabled(languageBox.isSelected());
+            onChanged.run();
+        });
+        form.add(languageBox);
+
+        JLabel languageHint = new JLabel("取消后 HUD 与提示改用 ROM 原串，可整屏走 CHR 字模");
+        languageHint.setForeground(Theme.HUD_FAINT);
+        languageHint.setFont(Theme.plain());
+        languageHint.setBorder(BorderFactory.createEmptyBorder(0, Theme.px(2), Theme.px(4), 0));
+        form.add(languageHint);
+
         root.add(form, BorderLayout.CENTER);
 
         // ---- 底部按钮 ----
@@ -218,6 +247,7 @@ public final class SettingsPanel extends JDialog {
         speedSlider.setValue((int) Math.round(settings.speedScale() * SPEED_SCALE));
         muteBox.setSelected(settings.muted());
         retainStarBox.setSelected(settings.retainStar());
+        languageBox.setSelected(settings.languageEnabled());
         onePlayerRadio.setSelected(!settings.twoPlayer());
         twoPlayerRadio.setSelected(settings.twoPlayer());
         syncValues();
