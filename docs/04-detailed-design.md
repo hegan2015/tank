@@ -1060,11 +1060,11 @@ if (!Collision.tankCanOccupy(w, spawnRect, null)) { respawnTimer = 0.5; return; 
 | `testStageDataLegal` | 35 关全部合法（尺寸/基地/生成点/出生点） | A13 |
 | `testScoring` | 计分表；最高分原子写入与损坏回退 | A14 |
 | `testPauseFreeze` | 暂停后 step 不改变任何实体坐标 | A15 |
-| ~~`testFullRun`~~ | ~~固定种子下脚本化清空一关~~ | **A16 未实现**：机器人打不出稳定通关（调试最好成绩 8/35），见 README「已知缺口」；现有 `TestWorld` W16 只覆盖结算链路 |
-| `testModelNoAwт` | `src/model/**` 不含 awt/swing import | 架构 §2.1 |
+| ~~`testFullRun`~~ | ~~固定种子下脚本化清空一关~~ | **A16 未实现**：机器人打不出稳定通关（调试最好成绩 8/35），见 README「已知遗留 1」；现有 `TestWorld` W16 只覆盖结算链路 |
+| `testModelNoAwt` | `src/model/**` 不含 awt/swing import（**事实成立但无自动化断言**：`grep -c awt src/model/*.java` 为 0，靠代码审查兜） | 架构 §2.1 |
 | `testWaterBlocksTankNotBullet` | 水同时验证两个方向 | C4 |
 | `testGrassLayers` | 草对碰撞放行 | C5 |
-| `testIceSlide` | 冰上松手仍有位移 | C6 |
+| ~~`testIceSlide`~~ | ~~冰上松手仍有位移~~ | **C6 未实现**：冰面滑行物理没写，取证见需求文档 §1「C6 交付状态」 |
 
 ---
 
