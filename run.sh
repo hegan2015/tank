@@ -8,6 +8,7 @@
 #   ./run.sh --mute     启动时静音
 #   ./run.sh --lives N  每关开局命数（1~9，默认 5）
 #   ./run.sh --speed X  速度倍率（0.5~1.5，默认 1.0）
+#   ./run.sh --rom P    指定 NES ROM 以使用原版图块（P 为 .nes 路径）
 #   ./run.sh --help
 #
 # 依赖: JDK 17+。界面为纯 Java2D 自绘；mp3 解码用 lib/ 下的
@@ -35,6 +36,12 @@ while [[ $# -gt 0 ]]; do
     --speed)
       [[ $# -ge 2 ]] || { echo "错误: --speed 需要一个数字" >&2; exit 1; }
       JAVA_ARGS+=("-Dtank.speed=$2"); shift 2 ;;
+    --rom)
+      # 走 -Dtank.rom 而非 PROGRAM_ARGS：JVM 属性在 main 之前生效，
+      # RomAssets 的懒加载发生在 new Renderer() 里，晚设就晚了。
+      [[ $# -ge 2 ]] || { echo "错误: --rom 需要一个 .nes 路径" >&2; exit 1; }
+      [[ -f "$2" ]] || echo "警告: $2 不存在，将回退程序化绘制" >&2
+      JAVA_ARGS+=("-Dtank.rom=$2"); shift 2 ;;
     -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "未知参数: $1（试试 --help）" >&2; exit 1 ;;
   esac

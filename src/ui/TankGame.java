@@ -124,8 +124,20 @@ public final class TankGame {
 
     public static void main(String[] args) {
         boolean muted = false;
-        for (String a : args) {
-            if ("--mute".equals(a)) muted = true;
+        /*
+         * --rom <路径> 必须写成系统属性后再构造窗口：RomAssets 是「只读一次、
+         * 失败也记住已试过」的懒加载（RomAssets.java:47 chr()），而第一次读发生在
+         * new Renderer() 的字段初始化里（Renderer.java:82），晚设就晚了。
+         */
+        for (int i = 0; i < args.length; i++) {
+            String a = args[i];
+            if ("--mute".equals(a)) {
+                muted = true;
+            } else if ("--rom".equals(a) && i + 1 < args.length) {
+                System.setProperty(RomAssets.PROP, args[++i]);
+            } else if (a.startsWith("--rom=")) {
+                System.setProperty(RomAssets.PROP, a.substring("--rom=".length()));
+            }
         }
         TankGame game = new TankGame(muted);
         game.show();
